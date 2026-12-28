@@ -1,17 +1,1 @@
-{
-  "name": "kusak-hakimiyeti",
-  "version": "4.3.0",
-  "description": "Çevrim içi bölge stratejisi",
-  "main": "server.js",
-  "scripts": {
-    "start": "node server.js",
-    "test": "node --test"
-  },
-  "dependencies": {
-    "express": "^4.21.2",
-    "socket.io": "^4.8.1"
-  },
-  "devDependencies": {
-    "socket.io-client": "^4.8.4"
-  }
-}
+{"name":"ren-seferi","version":"0.1.0","scripts":{"start":"node server.js","test":"node --test"},"engines":{"node":">=18"}}
