@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),G=require('../game');
-function setup(n=2,map='germany',mode='matched'){const a=G.player('A'),b=G.player('B'),r=G.newRoom('TEST',a,map,mode);G.addHuman(r,b);G.setBots(r,n-2);G.begin(r,()=>.5);return {r,a,b};}
+function setup(n=2,map='germany',mode='classic'){const a=G.player('A'),b=G.player('B'),r=G.newRoom('TEST',a,map,mode);G.addHuman(r,b);G.setBots(r,n-2);G.begin(r,()=>.5);return {r,a,b};}
 const sequence=(...values)=>()=>values.shift()??.5;
 function assign(r,a,b){r.territories.forEach(t=>{t.owner=b.id;t.troops=2;});}
 test('maps have 50/111/32 symmetric, connected game territories, all resource and zone definitions valid',()=>{
@@ -21,7 +21,7 @@ test('6,5,2 vs 5,4 causes two defender losses, spare die unused, capture only af
  const {r,a,b}=setup(2,'germany','classic');assign(r,a,b);const src=r.territories[0],dst=r.territories[src.neighbors[0]];
  src.owner=a.id;src.troops=8;dst.owner=b.id;dst.troops=3;r.phase='attack';
  const result=G.attack(r,a.id,src.id,dst.id,3,sequence(.99,.7,.2,.7,.55));
- assert.deepEqual(result.attackDice,[6,5,2]);assert.deepEqual(result.defenseDice,[5,4]);assert.equal(result.defenderLost,2);assert.equal(result.attackerLost,0);assert.equal(result.pairs.length,2);assert.equal(dst.troops,1);assert.equal(result.captured,false);assert.equal(src.troops,8);assert.equal(r.activity.kind,'attack');
+ assert.deepEqual(result.attackDice,[6,5,2]);assert.deepEqual(result.defenseDice,[5,4]);assert.equal(result.defenderLost,2);assert.equal(result.attackerLost,0);assert.equal(result.rounds,1);assert.equal(dst.troops,1);assert.equal(result.captured,false);assert.equal(src.troops,8);assert.equal(r.activity.kind,'attack');
  const final=G.attack(r,a.id,src.id,dst.id,1,sequence(.99,0));assert.equal(final.captured,true);assert.equal(dst.owner,a.id);assert.equal(dst.troops,1);assert.equal(src.troops,7);assert.equal(final.moved,1);
 });
 test('ties favor defenders; one, two, three dice allowed; invalid attack rejected',()=>{
@@ -57,14 +57,38 @@ test('lobby map, zero/nine bots, per-bot difficulty and all AI difficulties pres
  }
 });
 
-test('fair exact distributions, matching 3x3 and classic 3x2, monotonic conquest odds',()=>{
+test('classic-only exact dice distributions, and monotonic conquest odds',()=>{
  const C=G.COMBAT;
- for(let a=1;a<=3;a++)for(let d=1;d<=3;d++){const row=C.distribution(a,d);assert.equal(row.reduce((s,x)=>s+x.count,0),6**(a+d));assert.ok(row.every(x=>x.attackerLost+x.defenderLost===Math.min(a,d)));}
+ for(let a=1;a<=3;a++)for(let d=1;d<=2;d++){const row=C.distribution(a,d);assert.equal(row.reduce((s,x)=>s+x.count,0),6**(a+d));assert.ok(row.every(x=>x.attackerLost+x.defenderLost===Math.min(a,d)));}
  assert.deepEqual(C.distribution(3,2).map(x=>x.count),[2890,2611,2275]);
- assert.equal(C.defenderDice('matched',3,5),3);assert.equal(C.defenderDice('matched',1,5),1);assert.equal(C.defenderDice('matched',3,2),2);assert.equal(C.defenderDice('classic',3,5),2);
- assert.ok(Math.abs(C.conquestOdds(11,5,'classic').probability-.9163)<.001);
- for(const mode of ['matched','classic']){for(let d=1;d<=9;d++)for(let a=2;a<13;a++)assert.ok(C.conquestOdds(a+1,d,mode).probability>=C.conquestOdds(a,d,mode).probability-1e-12);}
- const {r,a,b}=setup();assign(r,a,b);const src=r.territories[0],dst=r.territories[src.neighbors[0]];src.owner=a.id;src.troops=9;dst.troops=5;r.phase='attack';const x=G.attack(r,a.id,src.id,dst.id,3,sequence(.99,.7,.2,.7,.55,.35));assert.deepEqual(x.attackDice,[6,5,2]);assert.deepEqual(x.defenseDice,[5,4,3]);assert.equal(x.attackerLost,1);assert.equal(x.defenderLost,2);
+ assert.deepEqual(C.distribution(1,1).map(x=>x.count),[15,21]);
+ assert.equal(C.defenderDice('classic',1,5),2);assert.equal(C.defenderDice('classic',3,1),1);
+ assert.throws(()=>C.defenderDice('matched',3,5));assert.throws(()=>C.distribution(3,3));
+ assert.ok(Math.abs(C.conquestOdds(11,5).probability-.9162835486754316)<1e-12);
+ for(let d=1;d<=9;d++)for(let a=2;a<13;a++)assert.ok(C.conquestOdds(a+1,d).probability>=C.conquestOdds(a,d).probability-1e-12);
+ assert.equal(C.conquestOdds(1,5).probability,0);assert.equal(C.conquestOdds(4,0).probability,1);
+ const {r}=setup();assert.equal(r.mode,'classic');assert.throws(()=>G.newRoom('CODE',G.player('x'),'germany','matched')); 
+});
+test('full campaign resolves repeated classic rolls, preserves total troops, and enforces occupation',()=>{
+ const {r,a,b}=setup();assign(r,a,b);const src=r.territories[0],dst=r.territories[src.neighbors[0]];src.owner=a.id;src.troops=9;dst.troops=5;r.phase='attack';r.remaining=0;
+ // each of the first two rounds: three 6s vs two 1s. Last round: three 6s vs one 1.
+ const x=G.quickAttack(r,a.id,src.id,dst.id,sequence(.99,.99,.99,0,0,.99,.99,.99,0,0,.99,.99,.99,0));
+ assert.equal(x.rounds,3);assert.equal(x.defenderLost,5);assert.equal(x.attackerLost,0);assert.equal(x.captured,true);assert.equal(x.quick,true);assert.equal(dst.owner,a.id);assert.equal(dst.troops,3);assert.equal(src.troops,6);
+ assert.throws(()=>G.quickAttack(r,a.id,src.id,dst.id));G.occupy(r,a.id,r.occupation.maxExtra);assert.equal(src.troops,1);assert.equal(dst.troops,8);
+});
+test('failed full campaign leaves one garrison and does not transfer defender ownership',()=>{
+ const {r,a,b}=setup();assign(r,a,b);const src=r.territories[0],dst=r.territories[src.neighbors[0]];src.owner=a.id;src.troops=9;dst.troops=5;r.phase='attack';
+ assert.throws(()=>G.quickAttack(r,b.id,src.id,dst.id));
+ const x=G.quickAttack(r,a.id,src.id,dst.id,()=>.5);
+ assert.equal(x.captured,false);assert.equal(x.attackerLost,8);assert.equal(x.defenderLost,0);assert.equal(src.troops,1);assert.equal(dst.owner,b.id);assert.equal(dst.troops,5);
+});
+test('sampled complete battles agree with exact published classic maths',()=>{
+ let state=0x913b3827;const rng=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296;};
+ const C=G.COMBAT,n=25000;
+ for(const source of [3,6,11,16]){
+  let wins=0;for(let i=0;i<n;i++)if(C.campaign(source,5,rng).defenderLost===5)wins++;
+  assert.ok(Math.abs(wins/n-C.conquestOdds(source,5).probability)<.015,source+' troops');
+ }
 });
 test('all fifty US states, all sixteen German states, real grouped districts and coastal resources',()=>{
  const de=G.MAPS.germany,us=G.MAPS.usa;assert.ok(us.zones.some(z=>z.id==='AK'));assert.ok(us.zones.some(z=>z.id==='HI'));assert.ok(us.zones.some(z=>z.id==='TX'));assert.equal(de.territories.flatMap(t=>t.districts).length,401);assert.ok(us.territories.flatMap(t=>t.districts).length>3000);

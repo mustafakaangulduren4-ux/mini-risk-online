@@ -9,7 +9,7 @@ const G=require('./game');
 function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry=20*60*1000,rng=Math.random}={}){
  const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:16*1024});
  const rooms=new Map(),timers=new Map(),expiry=new Map();
- app.get('/health',(_req,res)=>res.json({ok:true,version:'4.0.0'}));
+ app.get('/health',(_req,res)=>res.json({ok:true,version:'4.1.0'}));
  app.use(express.static(path.join(__dirname,'public')));
  function code(){let c;do{c=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase();}while(rooms.has(c));return c;}
  function cleanName(name){return (typeof name==='string'?name.trim():'').slice(0,24)||'Oyuncu';}
@@ -98,7 +98,7 @@ function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry
   });
  }
  io.on('connection',socket=>{
-  action(socket,'create-room',({name,mapId='germany',mode='matched'})=>{
+  action(socket,'create-room',({name,mapId='germany',mode='classic'})=>{
    available(socket);
    const p=G.player(cleanName(name)),r=G.newRoom(code(),p,mapId,mode);rooms.set(r.code,r);
    const result=session(r,p,socket);publish(r);return result;
@@ -130,6 +130,7 @@ function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry
   action(socket,'start-game',()=>{const {r,p}=identity(socket);host(r,p);gameAction(r,()=>G.begin(r,rng));});
   action(socket,'reinforce',({territoryId,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.reinforce(r,p.id,territoryId,count));});
   action(socket,'attack',({from,to,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.attack(r,p.id,from,to,count,rng));});
+  action(socket,'quick-attack',({from,to})=>{const {r,p}=identity(socket);gameAction(r,()=>G.quickAttack(r,p.id,from,to,rng));});
   action(socket,'occupy',({count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.occupy(r,p.id,count));});
   action(socket,'move-troops',({from,to,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.move(r,p.id,from,to,count));});
   action(socket,'end-phase',()=>{const {r,p}=identity(socket);gameAction(r,()=>G.advance(r,p.id));});
@@ -143,5 +144,5 @@ function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry
  server.on('close',()=>{for(const r of rooms.values())deleteRoom(r);});
  return {app,server,io,rooms};
 }
-if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Kuşak Hâkimiyeti v4.0 · oyun sunucusu hazır, port '+port));}
+if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Kuşak Hâkimiyeti v4.1 · oyun sunucusu hazır, port '+port));}
 module.exports={createServer};

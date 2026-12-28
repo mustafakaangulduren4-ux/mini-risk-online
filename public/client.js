@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id),{maps:MAPS,resources:RES}=window.MAP_DATA;
-const socket=io(),STORAGE='kusak-hakimiyeti-v40',difficultyNames={easy:'Kolay',medium:'Orta',hard:'Zor'},phaseNames={reinforce:'Takviye',attack:'Saldırı',fortify:'Asker taşıma',finished:'Maç bitti'};
-let room=null,queued=null,session=null,selection=[],inspected=null,zoneFocus=null,online=false,busy=false,limit=0,noticeTimer,deadline=0,unlockTimer,lastSeq=0,anim=null,animTimers=[],rollTimer=null,renderedMap=null,nodes=[],arrowLayer=null,floatLayer=null,zoneNodes=[],lastOccupation='',zoom=1,activityKey='',soundOn=true,audio=null;
+const socket=io(),STORAGE='kusak-hakimiyeti-v41',difficultyNames={easy:'Kolay',medium:'Orta',hard:'Zor'},phaseNames={reinforce:'Takviye',attack:'Saldırı',fortify:'Asker taşıma',finished:'Maç bitti'};
+let attackType="quick",room=null,queued=null,session=null,selection=[],inspected=null,zoneFocus=null,online=false,busy=false,limit=0,noticeTimer,deadline=0,unlockTimer,lastSeq=0,anim=null,animTimers=[],rollTimer=null,renderedMap=null,nodes=[],arrowLayer=null,floatLayer=null,zoneNodes=[],lastOccupation='',zoom=1,activityKey='',soundOn=true,audio=null;
 try{session=JSON.parse(sessionStorage.getItem(STORAGE)||'null');soundOn=localStorage.getItem('kusak-hakimiyeti-sound')!=='off';}catch{}
 const urlCode=new URL(location.href).searchParams.get('oda');if(urlCode)$('code').value=urlCode.toUpperCase().slice(0,6);
 function remember(data){session=data;try{data?sessionStorage.setItem(STORAGE,JSON.stringify(data)):sessionStorage.removeItem(STORAGE);}catch{}}
@@ -82,7 +82,7 @@ $('leave').onclick=()=>{if(room?.status==='playing'&&!confirm('Ayrılırsan bot 
 $('copy').onclick=async()=>{const link=new URL(location.origin);link.searchParams.set('oda',room.code);try{await navigator.clipboard.writeText(link.href);showNotice('Davet bağlantısı kopyalandı.');}catch{prompt('Arkadaşına gönder:',link.href);}};
 $('botCount').onchange=()=>send('set-ai-count',{count:Number($('botCount').value)});
 $('difficulty').onchange=()=>send('set-difficulty',{difficulty:$('difficulty').value});
-$('battleMode').onchange=()=>send('set-rules',{mode:$('battleMode').value});$('animationPace').onchange=()=>send('set-rules',{pace:$('animationPace').value});
+$('animationPace').onchange=()=>send('set-rules',{pace:$('animationPace').value});
 $('focusSelect').onchange=()=>{zoneFocus=$('focusSelect').value||null;setZoom(1);render();};$('focusReset').onclick=()=>{zoneFocus=null;setZoom(1);render();};
 $('extraTroops').oninput=()=>renderAction();$('occupy').onclick=()=>send('occupy',{count:Number($('extraTroops').value)});
 $('start').onclick=()=>send('start-game');$('returnLobby').onclick=()=>send('return-lobby');
@@ -90,11 +90,12 @@ $('clear').onclick=()=>{selection=[];render();};
 $('minus').onclick=()=>{$('count').value=Math.max(1,amount()-1);renderAction();};
 $('plus').onclick=()=>{$('count').value=Math.min(limit,amount()+1);renderAction();};
 $('count').oninput=()=>renderAction();$('count').onblur=()=>{if(limit)$('count').value=Math.max(1,Math.min(limit,Math.floor(amount())||1));renderAction();};
+$('quickType').onclick=()=>{attackType='quick';renderAction();};$('manualType').onclick=()=>{attackType='manual';renderAction();};
 document.querySelectorAll('[data-dice]').forEach(b=>b.onclick=()=>{$('count').value=b.dataset.dice;renderAction();});
 $('act').onclick=()=>{
  const [from,to]=selection,count=amount();
  if(room.phase==='reinforce')send('reinforce',{territoryId:from,count});
- if(room.phase==='attack')send('attack',{from,to,count});
+ if(room.phase==='attack')attackType==='quick'?send('quick-attack',{from,to}):send('attack',{from,to,count});
  if(room.phase==='fortify')send('move-troops',{from,to,count});
 };
 $('next').onclick=()=>send('end-phase');
@@ -255,27 +256,31 @@ function renderZones(source){
 }
 function renderAction(){
  if(!room||room.status==='lobby')return;
- const phase=room.phase,shown=presented().phase,a=terr(selection[0]),b=terr(selection[1]),turn=mine(),lock=locked();
+ const phase=room.phase,shown=presented().phase,a=terr(selection[0]),b=terr(selection[1]),turn=mine(),lock=locked(),quick=phase==='attack'&&attackType==='quick';
  $('actionTitle').textContent=({reinforce:'Asker yerleştir',attack:'Saldırı',fortify:'Asker taşı',finished:'Maç bitti'})[shown]||phaseNames[phase];
  $('actionBadge').textContent=lock?'Hamle gösteriliyor':turn?'Sıra sende':room.status==='finished'?'Bitti':'Bekleniyor';
- $('instructions').textContent=room.status==='finished'?'Kazanan belli oldu.':lock?'Hamlenin animasyonu gösteriliyor.':!turn?'Diğer oyuncunun hamlesi bekleniyor.':phase==='reinforce'?'Kendi bölgeni seç ve kalan '+room.remaining+' askeri yerleştir.':phase==='attack'?'Kendi bölgeni, ardından komşu düşmanı seç. Kaç zar atacağını belirle.':room.moved?'Taşıma hakkını kullandın. Turu bitirebilirsin.':'Kendi bölgelerinden bağlı bir hedef seç.';
+ $('instructions').textContent=room.status==='finished'?'Kazanan belli oldu.':lock?'Hamlenin animasyonu gösteriliyor.':!turn?'Diğer oyuncunun hamlesi bekleniyor.':phase==='reinforce'?'Kendi bölgeni seç ve kalan '+room.remaining+' askeri yerleştir.':phase==='attack'?'Kendi bölgeni, ardından komşu düşmanı seç. Seri saldırı ile savaşı çöz veya tek zar turu seç.':room.moved?'Taşıma hakkını kullandın. Turu bitirebilirsin.':'Kendi bölgelerinden bağlı bir hedef seç.';
  $('selectionBox').hidden=phase==='finished';$('source').textContent=a?a.name+' · '+a.troops+' asker':'Seçilmedi';$('target').textContent=b?b.name+' · '+b.troops+' asker':'Seçilmedi';
  $('sourceResource').textContent=a?RES[a.resource].name+' · '+mapDef().zones.find(z=>z.id===a.zone).name:'';
  $('targetResource').textContent=b?RES[b.resource].name+' · '+mapDef().zones.find(z=>z.id===b.zone).name:'';
- $('targetRow').hidden=phase==='reinforce'||phase==='finished';$('countRow').hidden=phase==='finished';$('countLabel').textContent=phase==='attack'?'Saldırı zarı (1–3)':'Asker sayısı';
+ $('targetRow').hidden=phase==='reinforce'||phase==='finished';$('countRow').hidden=phase==='finished'||quick;$('countLabel').textContent=phase==='attack'?'Saldırı zarı (1–3)':'Asker sayısı';
  limit=Math.max(0,maxAmount());$('count').max=String(Math.max(1,limit));if(amount()>limit&&limit>0)$('count').value=String(limit);
  $('limit').textContent=limit?('En fazla '+limit+(phase==='attack'?' zar. Kaynakta en az 1 asker kalır.':' asker.')):'Önce geçerli bölge seç.';
  $('count').disabled=!canAct()||limit===0;$('minus').disabled=$('count').disabled||amount()<=1;$('plus').disabled=$('count').disabled||amount()>=limit;
- $('diceChoices').hidden=phase!=='attack';document.querySelectorAll('[data-dice]').forEach(d=>{const n=Number(d.dataset.dice);d.disabled=!canAct()||n>limit;d.classList.toggle('selected',n===amount()&&limit>0);});
- $('act').textContent=phase==='reinforce'?'Asker yerleştir':phase==='attack'?'Saldır · zar at':'Asker taşı';$('act').hidden=phase==='finished';$('act').disabled=!canAct()||limit<1||!Number.isSafeInteger(amount())||amount()<1||amount()>limit;
+ $('attackTypes').hidden=phase!=='attack';for(const [id,type] of [['quickType','quick'],['manualType','manual']]){$(id).classList.toggle('selected',attackType===type);$(id).setAttribute('aria-pressed',String(attackType===type));$(id).disabled=!canAct();}
+ $('diceChoices').hidden=phase!=='attack'||quick;document.querySelectorAll('[data-dice]').forEach(d=>{const n=Number(d.dataset.dice);d.disabled=!canAct()||n>limit;d.classList.toggle('selected',n===amount()&&limit>0);});
+ $('act').textContent=phase==='reinforce'?'Asker yerleştir':phase==='attack'?(quick?'Seri saldırı başlat':'Tek zar turu · saldır'):'Asker taşı';$('act').hidden=phase==='finished';$('act').disabled=!canAct()||limit<1||(!quick&&(!Number.isSafeInteger(amount())||amount()<1||amount()>limit));
  $('next').hidden=phase==='reinforce'||phase==='finished';$('next').textContent=phase==='attack'?'Saldırı aşamasını bitir':'Turu bitir';$('next').disabled=!canAct();
  $('clear').hidden=phase==='finished';$('clear').disabled=!canAct()||selection.length===0;$('battleHelp').hidden=phase!=='attack';
  const occ=room.occupation,ownOcc=occ?.playerId===me();
  $('occupationPanel').hidden=!ownOcc||lock;$('oddsPanel').hidden=!(phase==='attack'&&a&&b&&limit>0&&!occ&&turn&&!lock);
- if(ownOcc){const key=occ.from+':'+occ.to+':'+room.sequence;if(lastOccupation!==key){lastOccupation=key;$('extraTroops').value='0';}$('extraTroops').max=String(occ.maxExtra);$('occupationText').textContent=terr(occ.to).name+' bölgesine '+occ.minMoved+' asker yerleşti. '+occ.maxExtra+' ek askere kadar gönderebilirsin; en az 1 asker kaynakta kalır.';$('occupy').disabled=!canAct()||!Number.isInteger(Number($('extraTroops').value))||Number($('extraTroops').value)<0||Number($('extraTroops').value)>occ.maxExtra;for(const id of ['selectionBox','countRow','act','next','clear'])$(id).hidden=true;if(!lock)$('instructions').textContent='Fethettiğin bölgeye asker yerleşimini onayla.';}else lastOccupation='';
- if(!$('oddsPanel').hidden){const first=Math.max(1,Math.min(limit,Math.floor(amount())||1)),dd=COMBAT.defenderDice(room.mode,first,b.troops),prob=COMBAT.conquestOdds(a.troops,b.troops,room.mode,first).probability;$('oddsValue').textContent=prob===null?'Çok büyük ordu':'%'+(prob*100).toLocaleString('tr-TR',{maximumFractionDigits:1});$('oddsBar').style.width=prob===null?'0%':(prob*100)+'%';$('oddsDetail').textContent=first+' saldırı / '+dd+' savunma zarı. İlk atış bu seçimle, devamı azami zarla; takviye almadan tüm bölgeyi alma olasılığı.';}
- $('battleExample').replaceChildren(...['6 > 5','5 > 4',room.mode==='matched'?'2 < 3':'2 —'].map(t=>elem('span','',t)));$('battleExplanation').textContent=room.mode==='matched'?'3 × 3 örneği: savunan 2, saldıran 1 asker kaybeder. Savunma ordusu azsa daha az zar atılır.':'Klasik örnek: savunan 2 asker kaybeder, üçüncü saldırı zarı eşleşmez.';
-
+ if(ownOcc){const key=occ.from+':'+occ.to+':'+room.sequence;if(lastOccupation!==key){lastOccupation=key;$('extraTroops').value='0';}$('extraTroops').max=String(occ.maxExtra);$('occupationText').textContent=terr(occ.to).name+' bölgesine '+occ.minMoved+' asker yerleşti. '+occ.maxExtra+' ek askere kadar gönderebilirsin; en az 1 asker kaynakta kalır.';$('occupy').disabled=!canAct()||!Number.isInteger(Number($('extraTroops').value))||Number($('extraTroops').value)<0||Number($('extraTroops').value)>occ.maxExtra;for(const id of ['selectionBox','countRow','attackTypes','act','next','clear'])$(id).hidden=true;if(!lock)$('instructions').textContent='Fethettiğin bölgeye asker yerleşimini onayla.';}else lastOccupation='';
+ if(!$('oddsPanel').hidden){
+  const first=quick?Math.min(3,a.troops-1):Math.max(1,Math.min(limit,Math.floor(amount())||1)),dd=COMBAT.defenderDice('classic',first,b.troops),prob=COMBAT.conquestOdds(a.troops,b.troops,'classic',first).probability;
+  $('oddsValue').textContent=prob===null?'Çok büyük ordu':prob>=.9995?'%99,9+':prob<.001?'%0,1 altı':'%'+(prob*100).toLocaleString('tr-TR',{maximumFractionDigits:1});
+  $('oddsBar').style.width=prob===null?'0%':(prob*100)+'%';
+  $('oddsDetail').textContent=quick?(a.troops-1)+' saldırı askeri · '+b.troops+' savunma askeri. Bölgenin tamamını ele geçirme olasılığı.':'İlk tur '+first+' saldırı / '+dd+' savunma zarı. Ardından azami zarla savaşa devam edilirse fetih ihtimali.';
+ }
 
 
 }
@@ -295,14 +300,12 @@ function renderActivity(){
  else if(a.kind==='move'||a.kind==='occupy'){title.textContent=(stage==='before'?'Asker taşıyor':'Asker taşıdı')+' · '+name(a.from)+' → '+name(a.to);box.append(elem('div','activity-text',a.count===0?'Fetih yerleşimi onaylandı.':a.count+' asker'+(stage==='result'?' hedefe ulaştı.':' yolda…')));}
  else if(a.kind==='phase'){title.textContent=phaseNames[a.nextPhase]+' aşamasına geçti';box.append(elem('div','activity-text','İstersen bir kez asker taşı veya turu bitir.'));}
  else if(a.kind==='attack'){
-  title.textContent=name(a.from)+' → '+name(a.to)+(rolling?' · Zarlar atılıyor…':'');
-  const dice=elem('div','dice-result');dice.append(diceTeam('Saldıran · '+a.actorName,a.attackDice,false,rolling),diceTeam('Savunan · '+a.defenderName,a.defenseDice,true,rolling));box.append(dice);
+  title.textContent=name(a.from)+' → '+name(a.to)+(rolling?(a.quick?' · Savaş sürüyor…':' · Zarlar atılıyor…'):'');
+  if(a.quick)box.append(elem('div','activity-text',rolling?'Seri saldırı · '+(a.before.from-1)+' saldırı askeri / '+a.before.to+' savunma askeri':'Seri saldırı · '+a.rounds+' zar turu · son atış aşağıda'));
+  const dice=elem('div','dice-result'),atk=rolling&&a.quick?Array(Math.min(3,a.before.from-1)).fill(1):a.attackDice,def=rolling&&a.quick?Array(Math.min(2,a.before.to)).fill(1):a.defenseDice;
+  dice.append(diceTeam('Saldıran · '+a.actorName,atk,false,rolling),diceTeam('Savunan · '+a.defenderName,def,true,rolling));box.append(dice);
   if(!rolling){
-   const pairs=elem('div','pair-list');
-   for(const p of a.pairs)pairs.append(elem('span','pair '+(p.winner==='attacker'?'win':'lose'),p.attacker+(p.winner==='attacker'?' > ':p.attacker===p.defender?' = ':' < ')+p.defender+' → '+(p.winner==='attacker'?'Savunan −1':'Saldıran −1')));
-   if(a.attackDice.length>a.pairs.length)pairs.append(elem('span','pair',a.attackDice.slice(a.pairs.length).join(', ')+' eşleşmedi'));
-   if(a.defenseDice.length>a.pairs.length)pairs.append(elem('span','pair',a.defenseDice.slice(a.pairs.length).join(', ')+' savunma zarı eşleşmedi'));box.append(pairs);
-   const result=elem('div','outcome'+(a.captured?' capture':''));result.append(elem('strong','',a.captured?'Bölge ele geçirildi!':'Bölge henüz alınmadı.'),elem('span','',`Saldıran −${a.attackerLost} · savunan −${a.defenderLost}`),elem('span','',a.captured?a.moved+' asker yerleşti.':a.defendersRemaining+' savunma askeri kaldı.'));box.append(result);
+   const result=elem('div','outcome'+(a.captured?' capture':''));result.append(elem('strong','',a.captured?'Bölge ele geçirildi!':a.truncated?'Saldırı durduruldu.':a.quick?'Saldırı başarısız.':'Bölge henüz alınmadı.'),elem('span','','Toplam kayıp: saldıran −'+a.attackerLost+' · savunan −'+a.defenderLost),elem('span','',a.captured?a.moved+' asker yerleşti.':a.defendersRemaining+' savunma askeri kaldı.'));box.append(result);
    if(a.captured){box.append(elem('div','activity-text','Kazanılan kaynak: '+RES[a.resource].name+(a.eliminated?' · '+a.defenderName+' elendi.':'')));for(const z of a.earnedZones)box.append(elem('div','bonus-banner','★ KUŞAK TAMAMLANDI · '+z.name+' · sonraki tur +'+z.bonus+' asker!'));for(const z of a.lostZones)box.append(elem('div','activity-text',a.defenderName+' '+z.name+' bonusunu kaybetti.'));}
   }
  }
@@ -317,7 +320,7 @@ function render(){
   const humans=room.players.filter(p=>!p.isAI),bots=room.players.length-humans.length,host=room.hostId===me();
   $('capacity').textContent=room.players.length+'/10 oyuncu';$('hostSettings').hidden=!host;$('waiting').hidden=host;
   $('botCount').replaceChildren();for(let i=0;i<=10-humans.length;i++)$('botCount').add(new Option(String(i),String(i),false,i===bots));
-  $('battleMode').value=room.mode;$('animationPace').value=room.pace;$('battleMode').disabled=$('animationPace').disabled=!online||busy;$('battleRuleHint').textContent=COMBAT.MODES[room.mode].description;$('difficulty').value=room.botDifficulty;$('difficultyHint').textContent={easy:'Daha az saldırır, fırsatları bazen kaçırır.',medium:'Avantajlı saldırıları değerlendirir, kaynaklara önem verir.',hard:'Kuşakları tamamlamaya, bonusları bozmaya ve güçlü cephe kurmaya odaklanır.'}[room.botDifficulty];
+  $('animationPace').value=room.pace;$('animationPace').disabled=!online||busy;$('battleRuleHint').textContent=COMBAT.MODES[room.mode].description;$('difficulty').value=room.botDifficulty;$('difficultyHint').textContent={easy:'Daha az saldırır, fırsatları bazen kaçırır.',medium:'Avantajlı saldırıları değerlendirir, kaynaklara önem verir.',hard:'Kuşakları tamamlamaya, bonusları bozmaya ve güçlü cephe kurmaya odaklanır.'}[room.botDifficulty];
   $('difficulty').disabled=$('botCount').disabled=!online||busy;$('start').disabled=!online||busy||room.players.length<2||humans.some(p=>!p.connected);
   $('lobbyInfo').textContent=room.players.length<2?'Başlamak için bir arkadaş veya bot ekle.':humans.some(p=>!p.connected)?'Çevrim dışı oyuncunun dönmesini bekle veya çıkar.':'Maç başlamaya hazır.';$('lobbyInfo').textContent+=' '+COMBAT.MODES[room.mode].name+' · '+(room.pace==='detailed'?'Ayrıntılı animasyon':'Normal animasyon')+'.';return;
  }

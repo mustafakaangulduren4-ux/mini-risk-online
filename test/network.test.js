@@ -15,7 +15,7 @@ test('host-only settings, synchronized animation, lock rejection, bot sequence a
  const a=await client(),b=await client();let v1,v2;const seen=[];
  a.on('room-update',v=>{if(v.activity&&!seen.some(e=>e.id===v.activity.id))seen.push(v.activity);v1=v;});b.on('room-update',v=>v2=v);
  const host=await ask(a,'create-room',{name:'A',mapId:'germany'});assert.ok(host.ok);
- assert.ok((await ask(a,'set-map',{mapId:'usa'})).ok);assert.ok((await ask(a,'set-rules',{mode:'classic',pace:'normal'})).ok);assert.ok((await ask(a,'set-ai-count',{count:2})).ok);
+ assert.ok((await ask(a,'set-map',{mapId:'usa'})).ok);assert.equal((await ask(a,'set-rules',{mode:'matched'})).ok,false);assert.ok((await ask(a,'set-rules',{mode:'classic',pace:'normal'})).ok);assert.ok((await ask(a,'set-ai-count',{count:2})).ok);
  const joined=await ask(b,'join-room',{code:host.code,name:'B'});assert.ok(joined.ok);
  assert.equal((await ask(b,'set-rules',{mode:'matched'})).ok,false);assert.equal((await ask(b,'set-map',{mapId:'germany'})).ok,false);
  assert.equal((await ask(b,'set-difficulty',{difficulty:'hard'})).ok,false);
@@ -47,4 +47,18 @@ test('10 distinct connections on USA map, extra client rejected',async t=>{
  for(let i=1;i<10;i++)assert.ok((await ask(cs[i],'join-room',{code:host.code,name:'P'+i})).ok);
  assert.equal((await ask(cs[10],'join-room',{code:host.code,name:'Extra'})).ok,false);assert.ok((await ask(cs[0],'start-game')).ok);
  await waitFor(()=>Array.from({length:10},(_,i)=>views[i]?.status==='playing').every(Boolean));assert.ok(views.slice(0,10).every(v=>JSON.stringify(v)===JSON.stringify(views[0])));assert.equal(views[0].territories.length,111);
+});
+
+test('quick attack is server-authoritative, synchronized, and locked during animation',async t=>{
+ let rolls=[];const {client}=await setup(t,{paceScale:.03,rng:()=>rolls.shift()??.3});const a=await client(),b=await client();let va,vb;a.on('room-update',r=>va=r);b.on('room-update',r=>vb=r);
+ const host=await ask(a,'create-room',{name:'A'});assert.ok(host.ok);const joined=await ask(b,'join-room',{code:host.code,name:'B'});assert.ok(joined.ok);assert.ok((await ask(a,'start-game')).ok);
+ await waitFor(()=>va?.status==='playing'&&va.busyMs===0);
+ const src=va.territories.find(x=>x.owner===host.playerId&&x.neighbors.some(n=>va.territories[n].owner!==host.playerId)),dst=va.territories[src.neighbors.find(n=>va.territories[n].owner!==host.playerId)];
+ assert.ok((await ask(a,'reinforce',{territoryId:src.id,count:va.remaining})).ok);
+ await waitFor(()=>va.phase==='attack'&&va.busyMs===0);
+ assert.equal((await ask(b,'quick-attack',{from:src.id,to:dst.id})).ok,false);
+ rolls=[.99,.99,.99,0,0];assert.ok((await ask(a,'quick-attack',{from:src.id,to:dst.id})).ok);
+ await waitFor(()=>va?.activity?.quick&&vb?.activity?.quick);assert.equal(va.activity.captured,true);assert.equal(va.activity.defenderLost,2);assert.equal(va.activity.rounds,1);assert.equal(va.territories[dst.id].owner,host.playerId);assert.deepEqual(va.activity,vb.activity);
+ assert.equal((await ask(a,'end-phase')).ok,false);
+ await waitFor(()=>va.busyMs===0);if(va.occupation)assert.ok((await ask(a,'occupy',{count:0})).ok);
 });

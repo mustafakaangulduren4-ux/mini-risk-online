@@ -14,7 +14,7 @@ function quantity(n){if(!isInt(n)||n<1)fail('Geçerli bir asker sayısı gir.');
 function mapDef(r){return MAPS[r.mapId];}
 function makeMap(mapId='germany'){return MAPS[mapId].territories.map(({id,name,short,resource,zone,neighbors})=>({id,name,short,resource,zone,neighbors:[...neighbors],owner:null,troops:0}));}
 function player(name,isAI=false,difficulty='medium'){return {id:crypto.randomUUID(),token:crypto.randomBytes(24).toString('hex'),name,isAI,difficulty,connected:!isAI,color:null,socketId:null};}
-function newRoom(code,host,mapId='germany',mode='matched'){
+function newRoom(code,host,mapId='germany',mode='classic'){
  if(!Object.hasOwn(MAPS,mapId))fail('Geçersiz harita.');
  if(!Object.hasOwn(COMBAT.MODES,mode))fail('Geçersiz zar kuralı.');
  host.color=COLORS[0];
@@ -92,18 +92,20 @@ function reinforce(r,id,territoryId,count){
  if(r.remaining===0)r.phase=PHASE.ATTACK;
  emitActivity(r,'reinforce',active(r),{to:t.id,count,before,after:t.troops,remaining:r.remaining,nextPhase:r.phase});
 }
-function attack(r,id,from,to,count,rng=Math.random){
+function attack(r,id,from,to,count,rng=Math.random,quick=false){
  enforce(r,id,PHASE.ATTACK);if(r.occupation)fail('Fethedilen bölgeye asker yerleşimini onayla.');const a=get(r,from),d=get(r,to);quantity(count);
  if(a.owner!==id||d.owner===id||!a.neighbors.includes(d.id))fail('Kendi bölgeni ve komşu bir düşman bölgesini seç.');
  if(count>Math.min(3,a.troops-1))fail('1–3 zar seç; kaynakta en az bir asker kalmalı.');
  const defOwner=d.owner,defender=r.players.find(p=>p.id===defOwner),before={from:a.troops,to:d.troops,owner:d.owner},attBefore=income(r,id),defBefore=income(r,defOwner);
  const defenseCount=COMBAT.defenderDice(r.mode,count,d.troops);
- const {attackDice,defenseDice,pairs,attackerLost,defenderLost}=COMBAT.roll(count,defenseCount,rng);
+ const battle=quick?COMBAT.campaign(a.troops,d.troops,rng):COMBAT.roll(count,defenseCount,rng);
+ const {attackDice,defenseDice,attackerLost,defenderLost}=battle;
+ const rounds=battle.rounds||1,finalDice=quick?battle.finalDice:count,truncated=!!battle.truncated;
  a.troops-=attackerLost;d.troops-=defenderLost;
  let captured=false,moved=0,eliminated=false,earnedZones=[],lostZones=[],newResources=[];
- addLog(r,`${active(r).name}: ${a.name} → ${d.name} · kayıp ${attackerLost} / ${defenderLost}.`);
+ addLog(r,`${active(r).name}: ${a.name} → ${d.name} · ${quick?rounds+' zar turu · ':''}kayıp ${attackerLost} / ${defenderLost}.`);
  if(d.troops===0){
-  captured=true;moved=Math.min(a.troops-1,Math.max(1,count-attackerLost));a.troops-=moved;d.troops=moved;d.owner=id;
+  captured=true;moved=Math.min(a.troops-1,Math.max(1,finalDice));a.troops-=moved;d.troops=moved;d.owner=id;
   if(a.troops>1)r.occupation={from,to,minMoved:moved,maxExtra:a.troops-1,playerId:id};
   const attAfter=income(r,id),defAfter=income(r,defOwner);
   earnedZones=attAfter.zones.filter(z=>!attBefore.zones.some(x=>x.id===z.id));lostZones=defBefore.zones.filter(z=>!defAfter.zones.some(x=>x.id===z.id));newResources=attAfter.resources.filter(x=>!attBefore.resources.includes(x));
@@ -111,10 +113,14 @@ function attack(r,id,from,to,count,rng=Math.random){
   for(const z of earnedZones)addLog(r,`${active(r).name} ${z.name} kuşağını tamamladı! Gelecek tur +${z.bonus} asker.`);
   if(!owned(r,defOwner).length){eliminated=true;addLog(r,defender.name+' elendi.');}
  }
- const result={from,to,count,mode:r.mode,attackDice,defenseDice,pairs,attackerLost,defenderLost,captured,moved,before,after:{from:a.troops,to:d.troops,owner:d.owner},defenderId:defOwner,defenderName:defender.name,defenderColor:defender.color,defendersRemaining:before.to-defenderLost,resource:d.resource,earnedZones,lostZones,newResources,eliminated};
+ const result={from,to,count,mode:r.mode,quick,rounds,truncated,attackDice,defenseDice,attackerLost,defenderLost,captured,moved,before,after:{from:a.troops,to:d.troops,owner:d.owner},defenderId:defOwner,defenderName:defender.name,defenderColor:defender.color,defendersRemaining:before.to-defenderLost,resource:d.resource,earnedZones,lostZones,newResources,eliminated};
  r.lastBattle=result;checkWinner(r);
  emitActivity(r,'attack',active(r),{...result,duration:captured?(TIMES.capture+(earnedZones.length?1100:0)):TIMES.attack,nextPhase:r.phase});
  return result;
+}
+function quickAttack(r,id,from,to,rng=Math.random){
+ const a=get(r,from);
+ return attack(r,id,from,to,Math.min(3,a.troops-1),rng,true);
 }
 function occupy(r,id,count){
  enforce(r,id,PHASE.ATTACK);const pending=r.occupation;
@@ -184,7 +190,7 @@ function aiStep(r,rng=Math.random){
   if(r.botAttacks<cap&&options.length&&rng()<probability){
    const {a,d}=easy?options[Math.floor(rng()*options.length)]:options[0];
    const dice=easy?Math.min(Math.max(1,Math.floor(rng()*3)+1),a.troops-1):Math.min(3,a.troops-1);
-   r.botAttacks++;attack(r,id,a.id,d.id,dice,rng);return;
+   r.botAttacks++;if(!easy&&campaignChance(r,a,d)>=.75)quickAttack(r,id,a.id,d.id,rng);else attack(r,id,a.id,d.id,dice,rng);return;
   }
   advance(r,id);return;
  }
@@ -205,4 +211,4 @@ function view(r){
  players:r.players.map(({id,name,isAI,difficulty,connected,color})=>({id,name,isAI,difficulty,connected,color,territoryCount:owned(r,id).length,troops:owned(r,id).reduce((n,t)=>n+t.troops,0),income:income(r,id)})),
  territories:r.territories,log:r.log.slice(-40),lastBattle:r.lastBattle,activity:r.activity,sequence:r.sequence,busyMs:Math.max(0,r.lockUntil-Date.now())};
 }
-module.exports={MAPS,RESOURCES,COMBAT,PACES,MAX_PLAYERS,PHASE,DIFFICULTIES,player,newRoom,setMap,setRules,addHuman,setBots,setDifficulty,assignColors,begin,reinforce,attack,occupy,move,advance,aiStep,connected,owned,income,view,resetLobby};
+module.exports={MAPS,RESOURCES,COMBAT,PACES,MAX_PLAYERS,PHASE,DIFFICULTIES,player,newRoom,setMap,setRules,addHuman,setBots,setDifficulty,assignColors,begin,reinforce,attack,quickAttack,occupy,move,advance,aiStep,connected,owned,income,view,resetLobby};
