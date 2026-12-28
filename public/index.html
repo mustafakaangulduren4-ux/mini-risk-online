@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mini Risk – Çevrim İçi</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;background:#111827;color:#f3f4f6;font:16px system-ui,Arial}
+    main{max-width:850px;margin:40px auto;padding:20px} h1{margin-bottom:4px}
+    .muted{color:#9ca3af}.panel{background:#1f2937;border:1px solid #374151;border-radius:14px;padding:18px;margin-top:18px}
+    input,button{font:inherit;border-radius:9px;padding:11px 13px;border:1px solid #4b5563}
+    input{background:#111827;color:white;max-width:100%}button{background:#2563eb;color:white;border:0;cursor:pointer}
+    button:disabled{opacity:.45;cursor:not-allowed}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+    .territories{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:15px}
+    .territory{background:#374151;border:1px solid #4b5563;text-align:left;min-height:90px}
+    .territory small{display:block;color:#d1d5db;margin-top:7px}
+    .p0{border-color:#60a5fa;background:#1e3a5f}.p1{border-color:#f87171;background:#512b32}
+    #game{display:none}.status{padding:10px;background:#111827;border-radius:9px;margin-top:12px}
+    @media(max-width:560px){main{margin:10px auto}.territories{grid-template-columns:repeat(2,1fr)}}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Mini Risk</h1>
+  <div class="muted">İki oyunculu çevrim içi strateji oyunu – ilk prototip</div>
+  <section class="panel" id="lobby">
+    <h2>Oyuna bağlan</h2>
+    <label>Oyuncu adın<br><input id="playerName" maxlength="18" placeholder="Adını yaz"></label>
+    <div class="actions">
+      <button id="createBtn">Yeni oda oluştur</button>
+    </div>
+    <hr style="border-color:#374151;margin:18px 0">
+    <label>Oda kodu<br><input id="roomCode" maxlength="4" placeholder="Örn. A1BC" style="text-transform:uppercase"></label>
+    <div class="actions"><button id="joinBtn">Odaya katıl</button></div>
+    <div class="status" id="message">Sunucuya bağlanılıyor…</div>
+  </section>
+
+  <section class="panel" id="game">
+    <div>Oda kodu: <strong id="codeLabel"></strong> <button id="copyBtn">Kodu kopyala</button></div>
+    <h2>Oyuncular</h2><div id="players"></div>
+    <div class="status" id="turnStatus">İkinci oyuncu bekleniyor…</div>
+    <div class="actions"><button id="startBtn" disabled>Oyunu başlat</button></div>
+    <h2>Harita taslağı</h2>
+    <p class="muted">Şimdilik bölgeleri seçerek sahiplenebilir veya kendi bölgenize asker ekleyebilirsiniz. Saldırı sistemi sonraki aşamada eklenecek.</p>
+    <div class="territories" id="territories"></div>
+  </section>
+</main>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  const socket = io();
+  const $ = id => document.getElementById(id);
+  let currentRoom = null;
+  let latestRoom = null;
+  const say = msg => $("message").textContent = msg;
+  const name = () => $("playerName").value.trim() || "Oyuncu";
+
+  socket.on("connect", () => say("Sunucuya bağlandı. Oda oluşturabilir veya mevcut odaya katılabilirsin."));
+  socket.on("connect_error", () => say("Sunucuya bağlanılamadı. Biraz sonra tekrar dene."));
+  $("createBtn").onclick = () => socket.emit("create-room", { name: name() });
+  $("joinBtn").onclick = () => socket.emit("join-room", { code: $("roomCode").value, name: name() });
+  socket.on("room-created", ({code}) => {
+    currentRoom = code; $("lobby").style.display = "none"; $("game").style.display = "block";
+    $("codeLabel").textContent = code;
+  });
+  socket.on("room-update", room => {
+    latestRoom = room; currentRoom = room.code;
+    $("lobby").style.display = "none"; $("game").style.display = "block";
+    $("codeLabel").textContent = room.code;
+    $("players").innerHTML = room.players.map((p,i)=>`<div>${i===0?"🔵":"🔴"} ${escapeHtml(p.name)} ${p.id===socket.id?"(Sen)":""}</div>`).join("");
+    $("startBtn").disabled = room.players.length !== 2 || room.started;
+    $("turnStatus").textContent = !room.started ? `Oyuncu ${room.players.length}/2 – ${room.players.length===2?"Başlatmaya hazır.":"İkinci oyuncu bekleniyor…"}` : `Sıra: ${room.players[room.turn]?.name || "?"}`;
+    $("territories").innerHTML = room.territories.map(t => {
+      const cls = t.owner===0?"p0":t.owner===1?"p1":"";
+      const owner = t.owner===null?"Sahipsiz":room.players[t.owner]?.name;
+      return `<button class="territory ${cls}" data-id="${t.id}" ${!room.started?"disabled":""}>${t.name}<small>Sahip: ${escapeHtml(owner||"—")} · Asker: ${t.troops}</small></button>`;
+    }).join("");
+    document.querySelectorAll(".territory").forEach(btn => btn.onclick = () => socket.emit("claim-territory",{territoryId:Number(btn.dataset.id)}));
+  });
+  socket.on("notice", msg => { say(msg); $("turnStatus").textContent = msg; });
+  $("startBtn").onclick = () => socket.emit("start-game");
+  $("copyBtn").onclick = async () => { try { await navigator.clipboard.writeText(currentRoom); $("copyBtn").textContent="Kopyalandı"; } catch { say("Oda kodu: "+currentRoom); } };
+  function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+</script>
+</body>
+</html>
