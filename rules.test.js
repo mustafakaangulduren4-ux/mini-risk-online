@@ -17,19 +17,35 @@ test('Birden fazla sevkiyat, gelen askeri tekrar gönderme ve turu elle bitirme'
 })
 test('Zar eşitliği ve kart eşikleri',()=>{
  assert.deepEqual(fight([6,4,3],[6,1]),[1,1])
- assert.equal(draw(()=>.5),-1)
- for(let i=0;i<3;i++){let n=[.49,(i+.5)/3];assert.equal(draw(()=>n.shift()),i)}
+ assert.equal(draw(()=>.2),-1)
+ for(let i=0;i<3;i++){let n=[.1999,(i+.5)/3];assert.equal(draw(()=>n.shift()),i)}
 })
 test('Tam bölge bonusu ve kartın tek kullanımı',()=>{
  let s=init([{},{}]);s.o.fill(1);for(let i of R[0].ids)s.o[i]=0
  assert.equal(income(s,0),3+R[0].bonus)
- s.cards[0].push({k:1,g:0});let n=s.pool
- assert(play(s,{op:'card',a:0}));assert.equal(s.pool,n+2);assert(!play(s,{op:'card',a:0}))
+ for(let k=0;k<3;k++){
+ let n=s.pool
+ s.cards[0]=[{k:0},{k:1},{k:2},{k}]
+ assert(!play(s,{op:'card',a:k}))
+ s.cards[0].push({k})
+ s.phase=1;assert(!play(s,{op:'card',a:k}));s.phase=0
+ assert(play(s,{op:'card',a:k}));assert.equal(s.pool,n+[4,6,8][k]);assert.equal(s.cards[0].length,2)
+ assert(!play(s,{op:'card',a:k}))
+ }
+})
+test('Bölge tamamlanmadan şehir fethinde kart gelir',()=>{
+ let s=init([{},{}]);s.o.fill(1);s.o[0]=0;s.phase=1;s.pool=0;s.t[0]=2;s.t[1]=1
+ let r=Math.random,seq=[.99,.01,.19,.85]
+ try{
+ Math.random=()=>seq.shift()
+ assert(play(s,{op:'hit',a:0,b:1,n:1,mode:1}))
+ assert.deepEqual(s.cards[0],[{k:2,g:0,city:1}]);assert.equal(s.o[2],1)
+ }finally{Math.random=r}
 })
 test('2–6 oyuncu, eşit güç ve bot turları',()=>{
  for(let n=2;n<=6;n++){
  let s=init(Array.from({length:n},()=>({name:'Bot'})))
- for(let p=0;p<n;p++)assert.equal(s.t.reduce((a,t,i)=>a+(s.o[i]===p?t:0),0),4*Math.ceil(M.length/n))
+ for(let p=0;p<n;p++)assert.equal(s.t.reduce((a,t,i)=>a+(s.o[i]===p?t:0),0),Math.ceil(2*M.length/n))
  for(let i=0;i<500&&s.win==null;i++){assert(bot(s));assert(s.t.every(t=>t>=1))}
  }
 })

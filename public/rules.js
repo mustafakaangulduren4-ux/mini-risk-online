@@ -1,6 +1,8 @@
 if(typeof module!=="undefined")var {M,R}=require("./map")
 const kinds=['Piyade','Süvari','Topçu'],phases=['Takviye','Saldırı','Sevkiyat']
 R.forEach((r,j)=>r.ids=M.filter(d=>d.g===j).map(d=>d.id))
+const rewards=[4,6,8]
+function countCards(s,p,k){return s.cards[p].filter(c=>c.k===k).length}
 function own(s,p){return M.filter(d=>s.o[d.id]===p)}
 function full(s,g,p){return R[g].ids.every(i=>s.o[i]===p)}
 function income(s,p){return Math.max(3,Math.floor(own(s,p).length/3))+R.reduce((n,r,g)=>n+(full(s,g,p)?r.bonus:0),0)}
@@ -13,9 +15,9 @@ function init(players){
  let s={players,o:[],t:[],turn:0,round:1,phase:0,log:[],cards:players.map(()=>[]),rev:1}
  let ids=M.map(d=>d.id)
  for(let i=ids.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
- ids.forEach((a,k)=>{s.o[a]=k%players.length;s.t[a]=2})
+ ids.forEach((a,k)=>{s.o[a]=k%players.length;s.t[a]=1})
  players.forEach((_,p)=>{
- let list=own(s,p),extra=4*Math.ceil(M.length/players.length)-list.length*2
+ let list=own(s,p),extra=Math.ceil(2*M.length/players.length)-list.length
  for(let i=0;i<extra;i++)s.t[list[Math.floor(Math.random()*list.length)].id]++
  })
  s.pool=income(s,0);return s
@@ -26,10 +28,11 @@ function fight(x,y){
  for(let i=0;i<Math.min(x.length,y.length);i++)loss[+(x[i]>y[i])]++
  return loss
 }
-function draw(rand=Math.random){return rand()<.5?Math.floor(rand()*3):-1}
+function draw(rand=Math.random){return rand()<.2?Math.floor(rand()*3):-1}
 function play(s,m){
  let {op,a,b,n,mode}=m,p=s.turn,t=s.t,o=s.o,f=s.phase
  if(s.win!=null)return false
+ let event={op,a,b,n,p}
  let valid=i=>Number.isInteger(i)&&o[i]===p,amt=Number.isInteger(n)&&n>0
  let note=x=>{s.log.unshift(s.players[p].name+' · '+x);s.log.length=Math.min(s.log.length,6)}
  if(op==='next'){
@@ -37,14 +40,16 @@ function play(s,m){
  if(f<2)s.phase++
  else{
  do{s.turn=(s.turn+1)%s.players.length;if(!s.turn)s.round++}while(!o.includes(s.turn))
- s.phase=0;s.pool=income(s,s.turn);s.roll=null
+ s.moved=false;s.phase=0;s.pool=income(s,s.turn);s.roll=null
  }
- }else if(op==='card'&&!f&&Number.isInteger(a)&&s.cards[p][a]){
- let c=s.cards[p].splice(a,1)[0];s.pool+=2;note(kinds[c.k]+' kartı +2')
+ }else if(op==='card'&&!f&&Number.isInteger(a)&&a>=0&&a<3&&countCards(s,p,a)>=3){
+ let remaining=3
+ s.cards[p]=s.cards[p].filter(c=>c.k!==a||remaining--<=0)
+ s.pool+=rewards[a];note('3 '+kinds[a]+' kartı +'+rewards[a])
  }else if(valid(a)&&amt){
  if(op==='add'&&!f&&n<=s.pool){s.pool-=n;t[a]+=n}
  else if(op==='move'&&f===2&&valid(b)&&n<t[a]&&connected(s,a).includes(b)){
- t[a]-=n;t[b]+=n;note(M[a].name+' → '+M[b].name+' +'+n)
+ s.moved=true;t[a]-=n;t[b]+=n;note(M[a].name+' → '+M[b].name+' +'+n)
  }else if(op==='hit'&&f===1&&M[a].n.includes(b)&&!valid(b)&&n<t[a]){
  let left=n,def=t[b],count=0
  do{
@@ -55,32 +60,33 @@ function play(s,m){
  if(!t[b]){
  o[b]=p;t[b]=left;t[a]-=left
  let g=M[b].g,msg=M[b].name+' alındı'
- if(full(s,g,p)){
- let k=draw();msg+=' · '+R[g].name+' tamamlandı! '+(k<0?'Kart çıkmadı':kinds[k]+' kartı')
- if(k>=0)s.cards[p].push({g,k})
- }
+ if(full(s,g,p))msg+=' · '+R[g].name+' tamamlandı! +'+R[g].bonus
+ event.won=true
+ let k=draw()
+ if(k>=0){s.cards[p].push({g,k,city:b});event.card=k;msg+=' · '+kinds[k]+' kartı'}
  note(msg)
  if(o.every(v=>v===p))s.win=p
  }else note(M[b].name+' · kayıp '+(n-left)+' / '+(def-t[b]))
  }else return false
  }else return false
- s.rev++;return true
+ s.event=event;s.rev++;return true
 }
 function bot(s){
  let p=s.turn,L=own(s,p),edges=L.flatMap(d=>d.n.filter(b=>s.o[b]!==p).map(b=>({a:d.id,b})))
  let score=e=>s.t[e.a]-s.t[e.b]+3*R[M[e.b].g].ids.filter(i=>s.o[i]===p).length/R[M[e.b].g].ids.length
  edges.sort((a,b)=>score(b)-score(a))
  if(!s.phase){
- if(s.cards[p].length)return play(s,{op:'card',a:0})
+ let set=rewards.findIndex((_,k)=>countCards(s,p,k)>=3)
+ if(set>=0)return play(s,{op:'card',a:set})
  if(s.pool)return play(s,{op:'add',a:edges[0].a,n:s.pool})
  }else if(s.phase===1){
  let e=edges.find(({a,b})=>s.t[a]>s.t[b])
  if(e)return play(s,{...e,op:'hit',n:s.t[e.a]-1,mode:0})
  }else{
  let d=L.find(d=>s.t[d.id]>1&&!edges.some(e=>e.a===d.id))
- if(d){
+ if(d&&!s.moved){
  let b=edges.find(e=>connected(s,d.id).includes(e.a))
- if(b)play(s,{op:'move',a:d.id,b:b.a,n:s.t[d.id]-1})
+ if(b)return play(s,{op:'move',a:d.id,b:b.a,n:s.t[d.id]-1})
  }
  }
  return play(s,{op:'next'})

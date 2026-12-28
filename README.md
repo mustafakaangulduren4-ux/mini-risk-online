@@ -1,8 +1,8 @@
-# Ren Seferi 0.1
+# Ren Seferi 0.2
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.2.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -22,6 +22,10 @@ Renkler oyuncuları, çift çizgiler ana bölgeleri gösterir. Bir şehrin üst�
 
 Sevkiyat sınırsızdır. Tüm hamlelerde kaynakta en az bir asker kalır. Kazanmak için haritanın tamamını al.
 
-Ana bölge bonusu, 0,52 × şehir sayısı ile çizimdeki alanın 26.000'e bölümünün toplamının yuvarlanmış değeridir. En az +2 gelir. Bonus tur başında tam kontrol gerektirir. Başlangıç dağılımında kart verilmez. Yeniden fetihte yeniden çekiliş yapılır. Her tipin toplam olasılığı 1/6. Kartlar takviyede +2 verir.
+Tur başında şehir sayısının üçte biri aşağı yuvarlanır, en az 3 asker gelir. Tam bölgelerin bonusu buna eklenir. Sol paneldeki gelir başlığı altında şehirler ve bölgeler ayrı ayrı gösterilir. Bölgeyi kaybedersen sonraki turda bonus alamazsın.
+
+Her şehir fethinde %20 olasılıkla bir kart kazanırsın. Üç tür eşit olasılıklıdır. Takviye aşamasında aynı türden üç kart biriktirdiğinde ilgili düğme açılır. Piyade +4, süvari +6, topçu +8 asker verir. Kartlar tek tek kullanılamaz. Oyun başlangıcında ve sevkiyatta kart verilmez.
+
+Ses menüsünde müzik ve efektleri ayrı ayarlayabilirsin. Müzik ilk etkileşimle başlar. Ayarlar tarayıcıda saklanır. Saldırıdan sonra botlar 3,4 saniye, diğer hamlelerden sonra yaklaşık 2 saniye bekler.
 
 Görseldeki sınırlar elle çizildi. Şehir adları yaklaşık konumları temsil eder. Figürler iki boyutlu minyatürlerdir. Haritayı public/map.js, kuralları public/rules.js, arayüzü public/app.js ve public/style.css üzerinden değiştirebilirsin.

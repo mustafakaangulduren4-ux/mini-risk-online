@@ -1,5 +1,6 @@
 const http=require('node:http'),fs=require('node:fs'),{randomUUID,randomBytes}=require('node:crypto'),{init,play,bot}=require('./public/rules')
 const rooms=new Map(),assets={'/':'text/html','/style.css':'text/css','/map.js':'text/javascript','/rules.js':'text/javascript','/app.js':'text/javascript'}
+assets["/audio.js"]="text/javascript";for(const id of ["march","dice","move","gun","card"])assets["/"+id+".mp3"]="audio/mpeg"
 function api(m){
  let {op,code,key}=m,r=rooms.get(code),name=String(m.name||'Komutan').trim().slice(0,16)||'Komutan'
  if(op==='create'){
@@ -31,8 +32,11 @@ function api(m){
 }
 setInterval(()=>{for(let [id,r] of rooms){
  if(Date.now()-r.time>10800000)rooms.delete(id)
- else if(r.s&&r.s.win==null&&r.players[r.s.turn].bot)bot(r.s)
-}},750).unref()
+ else if(r.s&&r.s.win==null&&r.players[r.s.turn].bot){
+ if(r.lastRev===r.s.rev&&Date.now()>=r.nextAt)bot(r.s)
+ if(r.lastRev!==r.s.rev){r.lastRev=r.s.rev;r.nextAt=Date.now()+(r.s.event?.op==="hit"?3400:1950)}
+ }
+}},150).unref()
 const server=http.createServer(async(req,res)=>{
  let url=req.url.split('?')[0]
  if(req.method==='GET'&&Object.hasOwn(assets,url)){

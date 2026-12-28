@@ -57,8 +57,13 @@ function home(){
  <hr><small>BÖLGE BONUSLARI</small>${bonusList()}`
  paint()
 }
-function bonusList(){return R.map((r,g)=>`<div class="row muted" style="cursor:pointer" onclick="highlight(${g})"><span>${dot(regions[g])}${r.name}</span><span>${s?r.ids.filter(i=>s.o[i]===me).length+'/':''}${r.ids.length} şehir　<b class="pill">+${r.bonus}</b></span></div>`).join('')}
-function highlight(g){focusG=focusG===g?-1:g;paint()}
+function bonusList(){return R.map((r,g)=>`<div class="row muted" style="cursor:pointer" onclick="highlight(${g})"><span>${s&&full(s,g,me)?'✓ ':dot(regions[g])}${r.name}</span><span>${s?r.ids.filter(i=>s.o[i]===me).length+'/':''}${r.ids.length} şehir　<b class="pill">+${r.bonus}</b></span></div>`).join('')}
+function showRegions(){
+ let panel=$('regionsPanel')
+ panel.innerHTML='<button style="float:right" onclick="regionsPanel.close()">Kapat</button><h2>Bölgeler</h2><p>Haritada görmek için bir bölge seç.</p>'+bonusList()+(s?'<hr><b>Şehirler +'+Math.max(3,Math.floor(own(s,me).length/3))+' · Toplam +'+income(s,me)+'</b>':'')
+ panel.showModal()
+}
+function highlight(g){$('regionsPanel').close();focusG=focusG===g?-1:g;paint()}
 function solo(){s=init([{name:$('nick').value.trim()||'Komutan'},...['Otto','Fritz','Klara','Bruno','Ida'].slice(0,+$('bots').value).map(name=>({name,bot:true}))]);resetView();render()}
 function connect(op){request({op,name:$('nick').value,code:$('code').value.trim().toUpperCase(),bots:+$('bots').value})}
 async function request(m){
@@ -71,7 +76,7 @@ async function request(m){
  if(data.same)return
  online=true;auth={code:data.code,key:data.key};sessionStorage.ren=JSON.stringify(auth);version=data.version;me=data.me;roster=data.players
  $('room').textContent='ODA　'+auth.code;$('exitBtn').hidden=false
- if(data.s){s=data.s;if(m.op!=='auto')a=b=-1;render();march(m)}
+ if(data.s){s=data.s;if(m.op!=='auto')a=b=-1;render();present()}
  else lobby(m.bots??+($('bots')?.value||0))
  }catch{toast('Sunucuya ulaşılamadı. Bağlantını kontrol et.')}finally{busy=false}
 }
@@ -80,18 +85,58 @@ function leave(){if(confirm('Oyundan çıkılsın mı?')){sessionStorage.removeI
 function lobby(n){
  panel.innerHTML=`<small>ODA KODUN</small><h1>${auth.code}</h1><p>Arkadaşına site adresini ve bu kodu gönder.</p><hr>${roster.map((p,i)=>'<p>'+dot(colors[i])+esc(p.name)+(me===i?' (sen)':'')+'</p>').join('')}${me?'<p>Oda sahibinin başlatması bekleniyor…</p>':`<div class="row"><select id="bots">${Array.from({length:7-roster.length},(_,i)=>'<option value="'+i+'" '+(i===Math.min(n,6-roster.length)?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="request({op:'start',bots:+$('bots').value})">Başlat</button></div>`}`
 }
+function setList(){
+ return kinds.map((kind,k)=>{
+ let count=countCards(s,me,k),ok=count>=3
+ return `<button title="${s.cards[me].filter(c=>c.k===k).map(c=>M[c.city].name).join(', ')||'Her fetihte %20 kart şansı'}" class="${ok?'gold':''}" ${!ok||me!==s.turn||s.phase?'disabled':''} onclick="act('card',${k})">${kind}<br>${count} / 3<br>${ok?'Kullan ':''}+${rewards[k]}</button>`
+ }).join('')
+}
+let reportTimer,awardTimer,shown=0
+function present(){
+ let e=s.event
+ if(!e||shown===s.rev)return
+ shown=s.rev
+ let {op,p,a:i,b:j,n}=e
+ march(e)
+ let desc=''
+ if(op==='hit'){
+ cue('dice');setTimeout(()=>cue('gun'),730)
+ desc=M[i].name+' → '+M[j].name
+ desc+='<br><b>'+(e.won?'Şehir alındı':'Savunma sürdü')+'</b> · Kayıp −'+s.roll.loss[0]+' / −'+s.roll.loss[1]
+ if(e.card!=null&&p===me){
+ let k=e.card,num=countCards(s,p,k)
+ clearTimeout(awardTimer)
+ awardTimer=setTimeout(()=>{
+ let prize=$('prize')
+ prize.innerHTML=`<small>✦　KART KAZANDIN　✦</small><h2>${M[j].name}</h2>
+ <svg viewBox="-40 -68 80 80" style="width:150px;height:150px"><circle cy="-28" r="39" fill="#ead099"/><use href="#${['inf','horse','gun'][k]}" color="${colors[me]}"/></svg>
+ <h2>${kinds[k]}</h2><b>${num} / 3 · +${rewards[k]} asker</b><p>${num>=3?'Set hazır! Takviyede kullan.':'Set için '+(3-num)+' kart kaldı.'}</p><button class="gold wide" onclick="this.closest('dialog').close()">Devam et</button>`
+ if(!prize.open)prize.showModal()
+ cue('card')
+ },1200)
+ }
+ }else if(op==='move'){desc=M[i].name+' → '+M[j].name+' · '+n+' asker';cue('move')}
+ else if(op==='add'){desc=M[i].name+' · +'+n+' asker';cue('move')}
+ else if(op==='card'){desc=kinds[i]+' seti · +'+rewards[i]+' asker';cue('card')}
+ else {desc=phases[s.phase];if(!s.phase)cue('move')}
+ let r=$('report');r.innerHTML='<small>'+esc(s.players[op==='next'?s.turn:p].name)+'</small><br>'+desc
+ clearTimeout(reportTimer);r.hidden=false
+ r.animate([{opacity:0,transform:'translate(-50%,-12px)'},{opacity:1,transform:'translate(-50%,0)'}],320)
+ reportTimer=setTimeout(()=>r.hidden=true,op==='hit'?2900:1600)
+ if(op==='hit')document.querySelector('.dice')?.animate([{transform:'translateY(-6px)',opacity:.15},{transform:'translateY(0)',opacity:1}],{duration:260,iterations:3})
+}
 function march(m){
  if(!['hit','move'].includes(m.op))return
  let u=M[m.a],v=M[m.b],dx=v.x-u.x,dy=(v.y-u.y)*.87
  let svg=document.createElementNS('http://www.w3.org/2000/svg','g')
  svg.setAttribute('pointer-events','none')
- svg.innerHTML=`<g transform="translate(${75+u.x} ${15+u.y*.87})"><path d="M0 0 L${dx} ${dy}" stroke="#fff6b3" stroke-width="4" stroke-dasharray="7 6"/><g><animateTransform attributeName="transform" type="translate" from="0 0" to="${dx} ${dy}" dur=".55s" begin="indefinite" fill="freeze"/><use href="#${m.n<4?'inf':m.n<7?'horse':'gun'}" color="${colors[me]}"/></g></g>`
- board.appendChild(svg);svg.querySelector('animateTransform').beginElement();setTimeout(()=>svg.remove(),570)
+ svg.innerHTML=`<g transform="translate(${75+u.x} ${15+u.y*.87})"><path d="M0 0 L${dx} ${dy}" stroke="#fff6b3" stroke-width="4" stroke-dasharray="7 6"/><g><animateTransform attributeName="transform" type="translate" from="0 0" to="${dx} ${dy}" dur="1.1s" begin="indefinite" fill="freeze"/><use href="#${m.n<4?'inf':m.n<7?'horse':'gun'}" color="${colors[m.p]}"/></g></g>`
+ board.appendChild(svg);svg.querySelector('animateTransform').beginElement();setTimeout(()=>svg.remove(),1150)
 }
 function act(op,idx){
  let m={op,a:idx??a,b,n:+$('qty')?.value,mode:+$('mode')?.value,rev:s.rev}
  if(online)return request(m)
- if(play(s,m)){a=b=-1;render();march(m)}else toast('Bu hamle yapılamıyor.')
+ if(play(s,m)){a=b=-1;render();present()}else toast('Bu hamle yapılamıyor.')
 }
 function pick(i){
  focusG=-1
@@ -117,7 +162,7 @@ function action(){
 }
 function render(){
  clearTimeout(timer);focusG=-1;$('exitBtn').hidden=false;paint()
- let p=s.turn,r=s.roll,open=$('bonus')?.open
+ let p=s.turn,r=s.roll,open=$('bonus')?.open??true
  let faces=z=>z.map(n=>'⚀⚁⚂⚃⚄⚅'[n-1]).join('')
  panel.innerHTML=`<small>TUR ${s.round}　 /　 ${online?'ODA '+auth.code:'TEK OYUNCU'}</small>
  <h2>${dot(colors[p])}${p===me?'Sıra sende':esc(s.players[p].name)}</h2>
@@ -126,12 +171,12 @@ function render(){
  ${s.log.length?'<p class="muted">'+esc(s.log[0])+'</p>':''}
  <hr><small>ORDULAR　 /　 ŞEHİR · ASKER</small>
  ${s.players.map((q,i)=>`<div class="row" style="opacity:${s.o.includes(i)?1:.45}"><span>${dot(colors[i])}${esc(q.name)}${i===me?' (sen)':q.bot?' · Bot':''}</span><b>${own(s,i).length}　${own(s,i).reduce((n,d)=>n+s.t[d.id],0)}</b></div>`).join('')}
- <hr><small>KARTLARIM　 /　 ${s.cards[me].length}</small>
- ${s.cards[me].map((c,i)=>`<div class="row muted">${R[c.g].name} · ${kinds[c.k]}<button ${p!==me||s.phase?'disabled':''} onclick="act('card',${i})">+2 kullan</button></div>`).join('')||'<p class="muted">Bir bölgeyi tamamla, %50 şansla kart kazan.</p>'}
- <details id="bonus" ${open?'open':''}><summary>Bölgeler · Gelecek tur +${income(s,me)}</summary>${bonusList()}</details>
+ <div class="sets">${setList()}</div>
+ <details id="bonus" ${open?'open':''}><summary>Şu anki gelir +${income(s,me)} asker</summary>
+ <p class="muted">Şehirler +${Math.max(3,Math.floor(own(s,me).length/3))} · Tam bölgeler +${income(s,me)-Math.max(3,Math.floor(own(s,me).length/3))}</p>${bonusList()}</details>
  <details><summary>Sefer günlüğü</summary>${s.log.map(l=>'<p class="muted">'+esc(l)+'</p>').join('')}</details>
  ${online&&!me&&p&&!s.players[p].bot?'<button onclick="request({op:&#39;auto&#39;,i:s.turn})">Kopan oyuncuyu bota devret</button>':''}`
- if(!online&&s.win==null&&s.players[p].bot)timer=setTimeout(()=>{bot(s);render()},600)
+ if(!online&&s.win==null&&s.players[p].bot)timer=setTimeout(()=>{bot(s);render();present()},s.event?.op==='hit'?3400:1950)
 }
 home()
 if(location.protocol!=='file:'&&sessionStorage.ren){auth=JSON.parse(sessionStorage.ren);request({op:'poll'})}

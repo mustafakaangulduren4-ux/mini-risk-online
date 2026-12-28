@@ -1,1 +1,1 @@
-{"name":"ren-seferi","version":"0.1.0","scripts":{"start":"node server.js","test":"node --test"},"engines":{"node":">=18"}}
+{"name":"ren-seferi","version":"0.2.0","scripts":{"start":"node server.js","test":"node --test"},"engines":{"node":">=18"}}
