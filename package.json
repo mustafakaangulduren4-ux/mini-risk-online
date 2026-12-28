@@ -1,7 +1,7 @@
 {
-  "name": "mini-risk-online",
-  "version": "3.0.0",
-  "description": "Risk benzeri online strateji oyunu",
+  "name": "kusak-hakimiyeti",
+  "version": "4.0.0",
+  "description": "Çevrim içi bölge stratejisi",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

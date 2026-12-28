@@ -1,63 +1,56 @@
-# Mini Risk Online v3.0 — Ekonomik Cepheler
+# Kuşak Hâkimiyeti — v4.0.0
 
-Özgün, 2–10 oyunculu, Node.js + Socket.IO tabanlı sıra stratejisi. Önceki V2.1 ile aynı sunucuda çalışır; yeni hizmet veya API anahtarı gerekmez.
+2–10 oyunculu, gerçek zamanlı bağlantılı, sıra tabanlı tarayıcı strateji oyunu. Node.js, Express, Socket.IO. İnsanlar ve isteğe bağlı üç seviyede bot. Her oda sunucuda bağımsız.
 
-## Mevcut GitHub + Render kurulumunu güncelle
+## Mevcut GitHub + Render sunucunu güncelleme
 
-1. ZIP'i ayıkla. İçindeki **tüm dosya ve klasörleri**, mevcut GitHub deposunun köküne yükle (Add file → Upload files). ZIP'i yükleme. public, test ve licenses klasör yapısını koru.
-2. Aynı isimli dosyaların üzerine yaz: server.js, game.js, package.json, package-lock.json, README.md, public/index.html, public/client.js, public/style.css. Yeni public/map-data.js ve public/map-sources.html dosyaları da olmalı.
-3. Commit changes ile kaydet. Render otomatik dağıtım yapıyorsa bekle; değilse Manual Deploy → Deploy latest commit.
-4. Build Command: npm install (değişmez). Start Command: npm start (değişmez).
-5. Deploy succeeded olduğunda eski oyun adresini yenile. Sunucu yeniden başlatıldığından eski maçlar kapanır.
+1. ZIP dosyasını çıkart. İçindeki `package.json`, `package-lock.json`, `server.js`, `game.js`, `public`, `test`, `licenses` ve `README.md` dosyalarını **mevcut GitHub deposunun köküne** yükle. Aynı isimli dosyaları değiştir. ZIP'in kendisini depoya yükleme.
+2. GitHub'da **Commit changes** ile kaydet. Mevcut Render servisi otomatik dağıtım açıksa yeni commit'i dağıtır; değilse servis üzerinden **Manual Deploy → Deploy latest commit**.
+3. Mevcut sunucu ayarları: Build Command `npm install`, Start Command `npm start`. Node.js çalışır. Port olarak sunucunun `PORT` ortam değişkeni kullanılır.
+4. Dağıtım başarılı olduğunda eski oyun bağlantısını aç. Gerekirse Ctrl+F5 ile güncelle. Sağlık kontrolü: `/health` adresi `version: 4.0.0` döndürür.
+5. Yeni oda oluştur; arkadaşına oda kodunu veya davet bağlantısını gönder. Eski sürümde açık oyunlar taşınmaz.
 
-## Bilgisayarda test
+Yerel deneme:
+```bash
+npm install
+npm start
+```
+Tarayıcı: http://localhost:3000. Testler: `npm test`.
 
-Node.js 20+ ile ayıklanan klasörün içinde:
-    
-    npm install
-    npm test
-    npm start
+## Haritalar
 
-http://localhost:3000 adresini aç. İkinci kişi için ayrı gizli pencere kullan. Sunucu sağlık adresi: /health.
+| Harita | Oynanabilir alt bölge | Ekonomik kuşak |
+|---|---:|---:|
+| Almanya | 50 | 16 eyalet |
+| ABD | 111 | 50 eyalet |
+| Avrupa | 32 | 8 coğrafi grup |
 
-## Oyun sistemi
+Almanya'da 401 gerçek Kreis/Landkreis ve bağımsız şehir, ABD'de gerçek county sınırları oynanabilir gruplara birleştirilmiştir. Berlin ve Hamburg gibi şehir eyaletleri tek idari birim olarak temsil edilir. ABD'de District of Columbia oyun dengesi için Maryland grubunda temsil edilir. Alaska ve Hawaii dahil. Alt bölgelerin içerdiği idari birimlerin listesi, bölge seçimiyle açılır. Kuşak seçimi haritaya yakınlaşır; tüm haritayı görmek için "Tüm harita" düğmesini kullan. Siyaha yakın kalın çizgi bölünmüş kuşak, oyuncu renginde ışıklı çizgi bütün bir kuşağın tek sahibi olduğunu gösterir. Kesik bağlantılar uzak veya deniz üzerinden geçişlerdir.
 
-- Almanya: 16 eyalet / 4 ekonomik kuşak. Berlin, Bremen, Hamburg ve Saarland küçük bölgeler için bağlantı etiketleriyle seçilebilir.
-- ABD: 23 bölge / 6 ekonomik kuşak; 48 bitişik eyalet ve DC, bazıları birleştirilmiştir. Alaska ve Hawaii yoktur. Eyalet sınırları ince, oyun bölge sınırları belirgindir.
-- Oda sahibi haritayı ve 0–9 botu seçebilir. Toplam 2–10 kişi. Her bot ayrı ayrı Kolay, Orta, Zor ayarlanabilir. Botlar aynı kurallarla oynar; dış yapay zekâ servisi gerekmez.
-- Başlangıç bölgeleri rastgele ve olabildiğince eşit dağıtılır; her bölgede 2 asker bulunur.
+## Savaş matematiği
 
-### Takviye ve ekonomi
+İki kural arasından oda sahibi seçim yapar:
 
-Her turun başındaki asker sayısı = temel + kaynak çeşitliliği + ekonomik kuşak.
+- **Eşleşen zar (varsayılan):** saldıran 1–3 zar seçer. Savunan saldıranın seçtiği kadar zar atar (mevcut savunma asker sayısını ve üç zarı aşamaz).
+- **Klasik oran:** saldıran 1–3, savunan en fazla 2 zar atar (savunma askeri sayısı sınırdır).
 
-- Temel: en az 3 asker veya sahip olunan bölge sayısının 3'e bölünüp aşağı yuvarlanması (hangisi yüksekse).
-- Kaynak: altın, su, tarım, petrol, sanayi, turizm. 3 farklı kaynak +1, 6 farklı kaynak +2 asker verir. Aynı kaynak tekrar tekrar bu bonusu artırmaz.
-- Ekonomik kuşak: haritada gösterilen kuşağın tüm toprakları sahibindeyse +2 ila +4 asker (kuşağa göre). Bölge kaybıyla bonus kaybedilebilir.
-- Ekonomi sonraki turda hesaplanır. Oyuncunun tahmini gelecek tur takviyesi oyuncu listesinde ve ekonomi panelinde görünür. Mevcut turdaki askerler tekrar hesaplanmaz.
-- Kaynaklar coğrafyadan esinlenen oyun tasarımıdır; gerçek bölgesel rezerv/üretim verileri değildir.
+Her zar adil, bağımsız 6 yüzlüdür. İki tarafın zarları büyükten küçüğe sıralanır; eşleşen çiftlerde büyük zar kazanır, eşitlik savunmanın lehinedir. Kaybeden her çift için bir asker silinir. Saldırı kaynağında en az bir garnizon askeri kalır. Bölge ancak savunma sıfır olduğunda el değiştirir. Son zar sayısı kadar zorunlu yerleşim yapılır; kalan askerlerin bir kısmı isteğe bağlı gönderilebilir. Saldırı bitince bağlı kendi bölgelerin arasında bir taşıma yapabilirsin.
 
-### Saldırı ve zarlar
+Fetih olasılığı, seçili ilk zar sayısı ve sonraki azami zar atışlarıyla savaşın sonuna kadar devam ettiğini varsayan tam dinamik programlama hesaplamasıdır. Büyük ordularda tarayıcı ve sunucuyu korumak için 300.000 durumluk sınır bulunmaktadır; arayüz bu durumda kesin yüzde sunmaz. Bot büyük durumlarda tahmini oran kullanır. Zar sonuçları asker sayısına göre ağırlıklandırılmaz.
 
-Kendi bölgeni, ardından komşu düşman bölgesini seç. 1–3 zar at; kaynak bölgesinde en az 1 asker kalır. Savunan otomatik 1–2 zar atar. Her iki tarafın en yüksek zarları sıralanıp çiftler karşılaştırılır. Savunan eşitlikte kazanır. Eşleşmeyen zar kullanılmaz.
+## Ekonomi
 
-Örnek: saldıran 6, 5, 2; savunan 5, 4.
-6 > 5 ve 5 > 4: savunan 2 asker kaybeder. 2 zarı karşılıksız kalır. Savunanın 5 askeri varsa 3 askerle bölgeyi savunmaya devam eder. 2 askeri varsa bölge ele geçirilir. Oyuncu saldırıya devam edebilir veya aşamayı bitirebilir. Fetihte hayatta kalan seçili saldırı askerleri yeni bölgeye otomatik yerleşir.
+Her yeni sırada:
+- Temel takviye = en az 3, sahip olunan toprak sayısının üçe bölümünün aşağı yuvarlanmış hali.
+- Kaynak çeşitliliği = her üç **farklı** kaynak başına +1. Aynı kaynağı tekrar elde etmek tek başına bu bonusu yükseltmez.
+- Kuşak = bir eyaletin/grubun **bütün alt bölgelerini** kontrol edersen, kuşağın gösterilen sabit bonusu gelir. Kuşak başına +1 ila +4 (haritanın bölgelenmesine göre). Örneğin üç alt bölgeli bir eyalet +3 asker verir. Kaynak kombinasyonları eyalet kuşağı oluşturmaz. Kuşak kaybedilirse bonus bir sonraki turdan itibaren yok olur.
 
-### Taşıma, galibiyet ve animasyon
+Botlar aynı kurallara tabidir. Zor botlar olasılık ve coğrafi bonusları değerlendirir; kolay botlar daha az hamle yapar. Botlar gizli zar avantajına sahip değildir.
 
-Kendi bağlı bölgelerin arasında turda bir kez asker taşıyabilir veya bu aşamayı atlayabilirsin. Tüm bölgeleri alan kazanır, bölgesi kalmayan elenir. Bot ve insan hamleleri sunucu tarafından aynı sırada gösterilir; zar animasyonu tamamlanana kadar yeni hamle kilitlenir. Sınır vurgusu, oklar, sayı değişiklikleri, karşılaştırmalar, fetih ve ekonomi haberi tüm oyuncularda görünür. Ses düğmesi ile zar tıkırtısı, sıra ve fetih sinyalleri açılıp kapatılabilir. Tarayıcı ses için ilk tıklamayı bekleyebilir. 9 botlu maçlarda animasyonların gösterilmesi nedeniyle turlar daha uzun sürebilir.
+## Ses ve animasyon
 
-- Kolay: rastgele takviyeler, daha seyrek ve bazen az zarla saldırı; en fazla 2 saldırı.
-- Orta: avantajlı sınırları güçlendirir, kaynak ve kuşakları hesaba katar; en fazla 4 saldırı.
-- Zor: kuşak tamamlama, rakip bonusunu bozma, kaynak çeşitliliği ve daha güçlü cephe tercihleri; en fazla 6 saldırı. Zorluklar henüz profesyonel olarak dengelenmedi.
+Sunucu oyun durumunu doğrular, hamle sırasında yeni hamleyi engeller ve bütün bağlı tarayıcılara animasyon penceresini bildirir. Varsayılan ayrıntılı hız, her saldırı için yaklaşık altı saniye ve kuşak tamamlamada daha uzun bir gösterim verir. Zar yuvarlama, fetih patlaması, kuşak tamamlama sesi, oklar ve asker sayı değişimleri görünür. Tarayıcı ses izni ilk tıklamadan sonra açılır. Üstteki Ses düğmesiyle kapatılabilir.
 
-## Sınırlar
+## Notlar
 
-Odalar RAM'de tutulur; Render yeniden başlatırsa mevcut maçlar kaybolur. Kalıcı veritabanı henüz yok. Oyuncu bağlantısı kesilirse bot geçici olarak oynayabilir; aynı sekmede yeniden bağlanabilir. Botların stratejisi kural tabanlıdır. Canlı Render yük testi yapılmamıştır. Harita komşulukları gerçek sınırlar temelinde oyun için sadeleştirilmiştir.
-
-## Harita kaynakları
-
-- Almanya SVG eyalet coğrafyası: MapSVG (https://mapsvg.com/maps/germany), Victor Cazanave'nin @svg-maps/germany 2.0.0 paketi; CC BY 4.0. Oyun renkleri, etiketler, kaynak ve kuşaklar eklendi. Lisans: https://creativecommons.org/licenses/by/4.0/
-- ABD: U.S. Census Bureau 2017 sınırları, us-atlas 3.x (https://github.com/topojson/us-atlas), ISC. TopoJSON ve D3 ile oyun bölgeleri birleştirildi, projeksiyon uygulandı.
-- Lisansların kopyası licenses/ içinde; oyun içinde harita kaynakları bağlantısı bulunmaktadır. Risk'in özgün harita tasarımı veya görsel varlıkları kullanılmamıştır.
+Bu oyun özgün bir coğrafi strateji prototipidir. Kurallar ve görseller ayrı bir tasarımdır; başka bir oyunun özel varlıkları veya kaynak kodu kullanılmamıştır. Haritalar gerçek açık coğrafi verilerden sadeleştirilmiş, kaynak dağılımı tematik ve dengelenebilir bir oyun kurgusudur. Ayrıntılar `public/map-sources.html` ve `licenses/` içinde. Yerel odalar bellekte tutulur: sunucu yeniden başladığında maçlar silinir. Yük denemeleri 10 bağlantılı tek odayı doğrular; büyük ölçek için ek kapasite testi gerekir.

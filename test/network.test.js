@@ -11,18 +11,18 @@ async function setup(t,opts={}){
  return {...kit,client};
 }
 test('host-only settings, synchronized animation, lock rejection, bot sequence and reconnect',async t=>{
- const {client}=await setup(t,{botDelay:15,paceScale:.07,rng:()=>.3});
+ const {client}=await setup(t,{botDelay:15,paceScale:.025,rng:()=>.3});
  const a=await client(),b=await client();let v1,v2;const seen=[];
  a.on('room-update',v=>{if(v.activity&&!seen.some(e=>e.id===v.activity.id))seen.push(v.activity);v1=v;});b.on('room-update',v=>v2=v);
  const host=await ask(a,'create-room',{name:'A',mapId:'germany'});assert.ok(host.ok);
- assert.ok((await ask(a,'set-map',{mapId:'usa'})).ok);assert.ok((await ask(a,'set-ai-count',{count:2})).ok);
+ assert.ok((await ask(a,'set-map',{mapId:'usa'})).ok);assert.ok((await ask(a,'set-rules',{mode:'classic',pace:'normal'})).ok);assert.ok((await ask(a,'set-ai-count',{count:2})).ok);
  const joined=await ask(b,'join-room',{code:host.code,name:'B'});assert.ok(joined.ok);
- assert.equal((await ask(b,'set-map',{mapId:'germany'})).ok,false);
+ assert.equal((await ask(b,'set-rules',{mode:'matched'})).ok,false);assert.equal((await ask(b,'set-map',{mapId:'germany'})).ok,false);
  assert.equal((await ask(b,'set-difficulty',{difficulty:'hard'})).ok,false);
  assert.ok((await ask(a,'set-ai-count',{count:1})).ok);assert.ok((await ask(a,'set-difficulty',{difficulty:'hard'})).ok);
- await waitFor(()=>v1?.players.length===3&&v2?.players.length===3&&v1?.players[2].difficulty==='hard');assert.equal(v2.mapId,'usa');
+ await waitFor(()=>v1?.players.length===3&&v2?.players.length===3&&v1?.players[2].difficulty==='hard');assert.equal(v2.mapId,'usa');assert.equal(v2.mode,'classic');
  assert.ok((await ask(a,'start-game')).ok);await waitFor(()=>v1?.status==='playing'&&v2?.status==='playing');
- assert.equal(v1.territories.length,23);assert.ok(v1.players.every(p=>!('token' in p)));
+ assert.equal(v1.territories.length,111);assert.ok(v1.players.every(p=>!('token' in p)));
  const own=v1.territories.find(p=>p.owner===host.playerId);
  assert.equal((await ask(a,'reinforce',{territoryId:own.id,count:1})).ok,false);
  await waitFor(()=>v1.busyMs===0);
@@ -46,5 +46,5 @@ test('10 distinct connections on USA map, extra client rejected',async t=>{
  const host=await ask(cs[0],'create-room',{name:'Host',mapId:'usa'});assert.ok(host.ok);
  for(let i=1;i<10;i++)assert.ok((await ask(cs[i],'join-room',{code:host.code,name:'P'+i})).ok);
  assert.equal((await ask(cs[10],'join-room',{code:host.code,name:'Extra'})).ok,false);assert.ok((await ask(cs[0],'start-game')).ok);
- await waitFor(()=>Array.from({length:10},(_,i)=>views[i]?.status==='playing').every(Boolean));assert.ok(views.slice(0,10).every(v=>JSON.stringify(v)===JSON.stringify(views[0])));assert.equal(views[0].territories.length,23);
+ await waitFor(()=>Array.from({length:10},(_,i)=>views[i]?.status==='playing').every(Boolean));assert.ok(views.slice(0,10).every(v=>JSON.stringify(v)===JSON.stringify(views[0])));assert.equal(views[0].territories.length,111);
 });

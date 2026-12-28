@@ -1,8 +1,8 @@
 'use strict';
 const $=id=>document.getElementById(id),{maps:MAPS,resources:RES}=window.MAP_DATA;
-const socket=io(),STORAGE='mini-risk-session-v30',difficultyNames={easy:'Kolay',medium:'Orta',hard:'Zor'},phaseNames={reinforce:'Takviye',attack:'Saldırı',fortify:'Asker taşıma',finished:'Maç bitti'};
-let room=null,queued=null,session=null,selection=[],inspected=null,zoneFocus=null,online=false,busy=false,limit=0,noticeTimer,deadline=0,unlockTimer,lastSeq=0,anim=null,animTimers=[],rollTimer=null,renderedMap=null,nodes=[],arrowLayer=null,floatLayer=null,zoom=1,activityKey='',soundOn=true,audio=null;
-try{session=JSON.parse(sessionStorage.getItem(STORAGE)||'null');soundOn=localStorage.getItem('mini-risk-sound')!=='off';}catch{}
+const socket=io(),STORAGE='kusak-hakimiyeti-v40',difficultyNames={easy:'Kolay',medium:'Orta',hard:'Zor'},phaseNames={reinforce:'Takviye',attack:'Saldırı',fortify:'Asker taşıma',finished:'Maç bitti'};
+let room=null,queued=null,session=null,selection=[],inspected=null,zoneFocus=null,online=false,busy=false,limit=0,noticeTimer,deadline=0,unlockTimer,lastSeq=0,anim=null,animTimers=[],rollTimer=null,renderedMap=null,nodes=[],arrowLayer=null,floatLayer=null,zoneNodes=[],lastOccupation='',zoom=1,activityKey='',soundOn=true,audio=null;
+try{session=JSON.parse(sessionStorage.getItem(STORAGE)||'null');soundOn=localStorage.getItem('kusak-hakimiyeti-sound')!=='off';}catch{}
 const urlCode=new URL(location.href).searchParams.get('oda');if(urlCode)$('code').value=urlCode.toUpperCase().slice(0,6);
 function remember(data){session=data;try{data?sessionStorage.setItem(STORAGE,JSON.stringify(data)):sessionStorage.removeItem(STORAGE);}catch{}}
 function showNotice(text){$('notice').textContent=text;$('notice').hidden=!text;clearTimeout(noticeTimer);if(text)noticeTimer=setTimeout(()=>$('notice').hidden=true,5500);}
@@ -10,10 +10,11 @@ function connection(state){$('connection').className='connection '+state;$('conn
 function refreshSound(){$('sound').textContent=soundOn?'🔊 Ses açık':'🔇 Ses kapalı';$('sound').setAttribute('aria-pressed',String(soundOn));}
 function unlockSound(){if(!soundOn)return;try{audio??=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume().catch(()=>{});}catch{}}
 document.addEventListener('pointerdown',unlockSound,{passive:true});document.addEventListener('keydown',unlockSound);
-$('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('mini-risk-sound',soundOn?'on':'off');}catch{}refreshSound();if(soundOn){unlockSound();playSound('turn');}};
+$('sound').onclick=()=>{soundOn=!soundOn;try{localStorage.setItem('kusak-hakimiyeti-sound',soundOn?'on':'off');}catch{}refreshSound();if(soundOn){unlockSound();playSound('turn');}};
 function tone(freq,start=.0,duration=.09,amp=.04,type='sine'){if(!soundOn||!audio||audio.state!=='running')return;try{const t=audio.currentTime+start,o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(amp,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(audio.destination);o.start(t);o.stop(t+duration+.01);}catch{}}
+function impact(){if(!soundOn||!audio||audio.state!=='running')return;try{const t=audio.currentTime,b=audio.createBuffer(1,Math.floor(audio.sampleRate*.44),audio.sampleRate),out=b.getChannelData(0);for(let i=0;i<out.length;i++)out[i]=(Math.random()*2-1)*Math.exp(-i/(out.length*.19));const src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=b;f.type='lowpass';f.frequency.setValueAtTime(1200,t);f.frequency.exponentialRampToValueAtTime(95,t+.38);g.gain.value=.40;src.connect(f);f.connect(g);g.connect(audio.destination);src.start();tone(63,0,.38,.085,'triangle');}catch{}} 
 function playSound(kind){if(kind==='roll'){for(let i=0;i<7;i++)tone(140+Math.random()*420,i*.095,.045,.025,'triangle');}
- else if(kind==='turn'){tone(540,0,.11);tone(780,.13,.13);}else if(kind==='capture'){tone(440,0,.09);tone(660,.10,.10);tone(880,.21,.13);}else if(kind==='move'){tone(380,0,.08);tone(540,.09,.08);}else tone(kind==='attack'?230:620,0,.1,.035,'triangle');}
+ else if(kind==='turn'){tone(540,0,.11);tone(780,.13,.13);}else if(kind==='capture'){impact();tone(660,.32,.1,.055,'triangle');}else if(kind==='zone'){tone(523,0,.15,.06);tone(659,.16,.15,.06);tone(784,.32,.26,.07);tone(1046,.49,.28,.035);}else if(kind==='move'||kind==='occupy'){tone(380,0,.08);tone(540,.09,.08);}else tone(kind==='attack'?230:620,0,.1,.035,'triangle');}
 refreshSound();
 function send(event,data={},onSuccess){
  if(!socket.connected){showNotice('Sunucuya bağlantı yok.');return;}
@@ -53,14 +54,14 @@ function receive(r){
  render();
 }
 function startAnim(action,prior,ms){
- clearAnim();const stage=action.kind==='attack'||action.kind==='reinforce'||action.kind==='move'?'before':'result';
+ clearAnim();const stage=action.kind==='attack'||action.kind==='reinforce'||action.kind==='move'||action.kind==='occupy'?'before':'result';
  anim={action,prior,stage,started:performance.now()};
  if(action.kind==='attack'){playSound('roll');rollTimer=setInterval(()=>{document.querySelectorAll('.die.rolling').forEach(d=>d.textContent=diceFace(1+Math.floor(Math.random()*6)));},85);}
  else if(action.kind==='turn')playSound('turn');
  else if(action.kind==='phase')playSound('move');
  const revealDelay=Math.max(80,Math.min(ms-120,Math.round(ms*(action.kind==='attack'?.43:.38))));
  if(stage==='before')animTimers.push(setTimeout(()=>{
-  if(!anim||anim.action.id!==action.id)return;anim.stage='result';clearInterval(rollTimer);rollTimer=null;activityKey='';playSound(action.kind==='attack'?(action.captured?'capture':'attack'):action.kind);render();
+  if(!anim||anim.action.id!==action.id)return;anim.stage='result';clearInterval(rollTimer);rollTimer=null;activityKey='';playSound(action.kind==='attack'?(action.captured?'capture':'attack'):action.kind);if(action.earnedZones?.length)animTimers.push(setTimeout(()=>playSound('zone'),550));render();
  },revealDelay));
  animTimers.push(setTimeout(()=>{if(anim?.action.id===action.id){clearAnim();render();}},ms+35));
 }
@@ -81,6 +82,9 @@ $('leave').onclick=()=>{if(room?.status==='playing'&&!confirm('Ayrılırsan bot 
 $('copy').onclick=async()=>{const link=new URL(location.origin);link.searchParams.set('oda',room.code);try{await navigator.clipboard.writeText(link.href);showNotice('Davet bağlantısı kopyalandı.');}catch{prompt('Arkadaşına gönder:',link.href);}};
 $('botCount').onchange=()=>send('set-ai-count',{count:Number($('botCount').value)});
 $('difficulty').onchange=()=>send('set-difficulty',{difficulty:$('difficulty').value});
+$('battleMode').onchange=()=>send('set-rules',{mode:$('battleMode').value});$('animationPace').onchange=()=>send('set-rules',{pace:$('animationPace').value});
+$('focusSelect').onchange=()=>{zoneFocus=$('focusSelect').value||null;setZoom(1);render();};$('focusReset').onclick=()=>{zoneFocus=null;setZoom(1);render();};
+$('extraTroops').oninput=()=>renderAction();$('occupy').onclick=()=>send('occupy',{count:Number($('extraTroops').value)});
 $('start').onclick=()=>send('start-game');$('returnLobby').onclick=()=>send('return-lobby');
 $('clear').onclick=()=>{selection=[];render();};
 $('minus').onclick=()=>{$('count').value=Math.max(1,amount()-1);renderAction();};
@@ -104,7 +108,7 @@ function pathOwned(from,to){
 function validTarget(id){const a=terr(selection[0]),b=terr(id);if(!a||!b||a.id===b.id)return false;if(room.phase==='attack')return b.owner!==me()&&a.neighbors.includes(b.id);if(room.phase==='fortify')return pathOwned(a.id,b.id);return false;}
 function selectTerritory(id){
  const t=terr(id);if(!t)return;inspected=id;
- if(!canAct()||room.phase==='fortify'&&room.moved){render();return;}
+ if(!canAct()||room.occupation||room.phase==='fortify'&&room.moved){render();return;}
  const a=terr(selection[0]);
  if(room.phase==='reinforce'){
   if(t.owner!==me()){showNotice('Takviyeyi kendi bölgene koymalısın.');render();return;}selection=[id];
@@ -163,8 +167,10 @@ function renderPlayers(id,lobby=false,source=room){
 function buildMap(){
  const map=mapDef(),svg=svgEl('svg',{viewBox:map.viewBox,role:'group','aria-label':map.name+' oyun haritası'});
  const defs=svgEl('defs');for(const [id,c] of [['mapArrow','#fff3d2'],['moveArrow','#a4ffcf']]){const marker=svgEl('marker',{id,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:5,markerHeight:5,orient:'auto-start-reverse'});marker.append(svgEl('path',{d:'M0 0 L10 5 L0 10 Z',fill:c}));defs.append(marker);}svg.append(defs);
- const shapes=svgEl('g'),labels=svgEl('g');arrowLayer=svgEl('g',{'aria-hidden':'true'});floatLayer=svgEl('g',{'aria-hidden':'true'});
- nodes=[];
+ const shapes=svgEl('g'),labels=svgEl('g'),borders=svgEl('g',{class:'zone-boundaries','aria-hidden':'true'}),routes=svgEl('g',{class:'map-routes','aria-hidden':'true'});arrowLayer=svgEl('g',{'aria-hidden':'true'});floatLayer=svgEl('g',{'aria-hidden':'true'});
+ nodes=[];zoneNodes=[];
+ for(const z of map.zones){const g=svgEl('g',{class:'zone-boundary','data-zone':z.id});for(const d of z.paths)g.append(svgEl('path',{d}));borders.append(g);zoneNodes.push({def:z,shape:g});}
+ for(const link of map.links||[]){const a=map.territories[link.from].anchor,b=map.territories[link.to].anchor;routes.append(svgEl('path',{d:`M${a[0]},${a[1]} L${b[0]},${b[1]}`,class:'route-line'}));}
  for(const t of map.territories){
   const shape=svgEl('g',{class:'geo-territory',role:'button',tabindex:0,'data-region':t.id});
   const title=svgEl('title');shape.append(title);for(const d of t.paths)shape.append(svgEl('path',{d,class:'map-shape'}));for(const d of t.internalPaths||[])shape.append(svgEl('path',{d,class:'map-internal'}));shapes.append(shape);
@@ -175,25 +181,38 @@ function buildMap(){
   const badge=svgEl('g',{transform:'translate('+x+' '+y+')'});badge.append(svgEl('rect',{x:-w/2,y:-h/2,width:w,height:h}));
   badge.append(svgEl('text',{x:0,y:-7,'text-anchor':'middle',class:'abbr'},t.short));
   const num=svgEl('text',{x:-9,y:14,'text-anchor':'middle',class:'number'},'0');badge.append(num,svgEl('text',{x:w/2-6,y:12,'text-anchor':'end',class:'resource'},RES[t.resource].symbol));label.append(badge);labels.append(label);
-  label.addEventListener('click',()=>selectTerritory(t.id));nodes[t.id]={shape,label,title,num,def:t};
+  label.addEventListener('click',()=>selectTerritory(t.id));nodes[t.id]={shape,label,title,num,badge,rect:badge.querySelector('rect'),def:t,w,h};
  }
- svg.append(shapes,labels,arrowLayer,floatLayer);
+ svg.append(routes,shapes,borders,labels,arrowLayer,floatLayer);
  $('map').className='geo-map '+map.id;$('map').replaceChildren(svg);renderedMap=map.id;setZoom(zoom);
- $('inspectSelect').replaceChildren(new Option('Bölge seç…',''));for(const t of map.territories)$('inspectSelect').add(new Option(t.name,String(t.id)));
+ $('focusSelect').replaceChildren(new Option('Tüm harita',''));$('inspectSelect').replaceChildren(new Option('Bölge seç…',''));for(const z of map.zones){$('focusSelect').add(new Option(z.name,z.id));const group=elem('optgroup');group.label=z.name;for(const i of z.territories){const t=map.territories[i];group.append(new Option(t.name,String(t.id)));}$('inspectSelect').append(group);}
  $('resourceLegend').replaceChildren(...Object.values(RES).map(res=>resourcePill(res)));
 }
 function blendHex(hex){const x=hex.replace('#',''),base=[23,41,61];return '#'+[0,2,4].map((i,j)=>Math.round(parseInt(x.slice(i,i+2),16)*.66+base[j]*.34).toString(16).padStart(2,'0')).join('');}
 function resourcePill(res){const e=elem('span','resource-pill');e.style.setProperty('--res',res.color);e.append(elem('b','',res.symbol),document.createTextNode(res.name));return e;}
 function renderBoard(){
  if(renderedMap!==room.mapId||!nodes.length)buildMap();
- const map=mapDef(),source=presented(),a=anim?.action,stage=anim?.stage;
+ const map=mapDef(),source=presented(),a=anim?.action,stage=anim?.stage,zf=map.zones.find(z=>z.id===zoneFocus),svg=$('map').querySelector('svg');
+ $('focusSelect').value=zoneFocus||'';$('focusReset').disabled=!zf;svg.classList.toggle('overview',!zf);$('map').classList.toggle('focused',!!zf);
+ const nearby=new Set(zf?zf.territories.flatMap(id=>[id,...map.territories[id].neighbors]):map.territories.map(t=>t.id));
+ const eventIds=a?[a.from,a.to].filter(id=>Number.isInteger(id)):[],track=zf&&eventIds.some(id=>!nearby.has(id));
+ if(track){const locs=eventIds.map(id=>map.territories[id].bounds),x=Math.min(...locs.map(b=>b[0][0])),y=Math.min(...locs.map(b=>b[0][1])),x2=Math.max(...locs.map(b=>b[1][0])),y2=Math.max(...locs.map(b=>b[1][1])),cx=(x+x2)/2,cy=(y+y2)/2,w=Math.max(140,(x2-x)*1.7),h=Math.max(140,(y2-y)*1.7);svg.setAttribute('viewBox',`${cx-w/2} ${cy-h/2} ${w} ${h}`);eventIds.forEach(id=>nearby.add(id));}
+ else if(zf){const [[x,y],[x2,y2]]=zf.bounds,cx=(x+x2)/2,cy=(y+y2)/2,w=Math.max(115,(x2-x)*1.85),h=Math.max(110,(y2-y)*1.85);svg.setAttribute('viewBox',`${cx-w/2} ${cy-h/2} ${w} ${h}`);}else svg.setAttribute('viewBox',map.viewBox);
+ for(const {def:z,shape} of zoneNodes){const keeper=source.players.find(p=>z.territories.every(id=>terr(id,source).owner===p.id));shape.setAttribute('class','zone-boundary'+(keeper?' complete':'')+(zoneFocus===z.id?' focused':'')+(stage==='result'&&a?.earnedZones?.some(x=>x.id===z.id)?' newly-complete':''));shape.style.setProperty('--zone-owner',keeper?.color||'#060a0e');}
+ const compact=true;
+ const placed=[];
  for(const t of source.territories){
   const n=nodes[t.id],p=owner(t.owner,source),c=p?.color||'#65798a',z=map.zones.find(x=>x.id===t.zone),events=[];
   if(a){if(a.from===t.id&&stage==='before')events.push('event-source');if(a.to===t.id&&stage==='before')events.push(a.kind==='attack'?'event-target':'event-source');
-   if(a.to===t.id&&stage==='result')events.push(a.captured?'event-capture':a.kind==='attack'?'event-target':'event-gain');if(a.from===t.id&&stage==='result'&&a.kind==='move')events.push('event-source');}
-  const classes=[t.owner===me()?'own':'',selection.includes(t.id)?'selected':'',mine()&&validTarget(t.id)?'targetable':'',zoneFocus===t.zone?'zone-focus':'',...events].filter(Boolean).join(' ');
+   if(a.to===t.id&&stage==='result')events.push(a.captured?'event-capture':a.kind==='attack'?'event-target':'event-gain');if(a.from===t.id&&stage==='result'&&['move','occupy'].includes(a.kind))events.push('event-source');}
+  const classes=[t.owner===me()?'own':'',selection.includes(t.id)?'selected':'',mine()&&validTarget(t.id)?'targetable':'',...events].filter(Boolean).join(' ');
   n.shape.setAttribute('class','geo-territory '+classes);n.label.setAttribute('class','map-label '+classes);
   for(const node of [n.shape,n.label]){node.style.setProperty('--color',c);node.style.setProperty('--fill',blendHex(c));node.style.setProperty('--resource',RES[t.resource].color);node.style.setProperty('--zone',z.color);}
+  n.label.classList.toggle('compact-label',compact);
+  const important=selection.includes(t.id)||events.length>0||inspected===t.id, [lx,ly]=n.def.label,spacing=map.id==='usa'?31:32;
+  const overlap=!zf&&!important&&placed.some(([x,y])=>Math.abs(x-lx)<spacing&&Math.abs(y-ly)<spacing);
+  n.label.style.display=(!nearby.has(t.id)&&!important)||overlap?'none':'';if(!overlap)placed.push([lx,ly]);
+  const w=compact?(zf?(t.troops>99?27:21):(t.troops>99?44:32)):n.w,h=compact?(zf?19:28):n.h;n.rect.setAttribute('x',-w/2);n.rect.setAttribute('y',-h/2);n.rect.setAttribute('width',w);n.rect.setAttribute('height',h);n.num.setAttribute('x',compact?0:-9);n.num.setAttribute('y',compact?(zf?5:8):14);
   n.num.textContent=t.troops;n.title.textContent=t.name+' · '+(p?.name||'—')+' · '+t.troops+' asker · '+RES[t.resource].name+' · '+z.name;
   n.shape.setAttribute('aria-label',n.title.textContent);n.shape.setAttribute('aria-pressed',String(selection.includes(t.id)));
  }
@@ -202,16 +221,16 @@ function renderBoard(){
   arrowLayer.dataset.key=arrowKey;arrowLayer.replaceChildren();floatLayer.replaceChildren();
   if(a&&a.from!==undefined&&a.to!==undefined){
    const [x1,y1]=map.territories[a.from].anchor,[x2,y2]=map.territories[a.to].anchor,mx=(x1+x2)/2,my=(y1+y2)/2,delta=Math.min(25,Math.hypot(x2-x1,y2-y1)*.15);
-   arrowLayer.append(svgEl('path',{d:`M${x1},${y1} Q${mx},${my-delta} ${x2},${y2}`,class:'map-arrow'+(a.kind==='move'?' move':''),'marker-end':a.kind==='move'?'url(#moveArrow)':'url(#mapArrow)'}));
+   arrowLayer.append(svgEl('path',{d:`M${x1},${y1} Q${mx},${my-delta} ${x2},${y2}`,class:'map-arrow'+(['move','occupy'].includes(a.kind)?' move':''),'marker-end':['move','occupy'].includes(a.kind)?'url(#moveArrow)':'url(#mapArrow)'}));
   }
   if(a&&stage==='result'){
    const float=(id,text,loss=false)=>{if(id===undefined||!text)return;const [x,y]=map.territories[id].label;floatLayer.append(svgEl('text',{x,y:y-20,'text-anchor':'middle',class:'float-count'+(loss?' loss':'')},text));};
    if(a.kind==='reinforce')float(a.to,'+'+a.count);
-   if(a.kind==='move'){float(a.from,'−'+a.count,true);float(a.to,'+'+a.count);}
+   if(['move','occupy'].includes(a.kind)&&a.count){float(a.from,'−'+a.count,true);float(a.to,'+'+a.count);}
    if(a.kind==='attack'){if(a.attackerLost)float(a.from,'−'+a.attackerLost,true);if(a.captured)float(a.to,'+'+a.moved);else if(a.defenderLost)float(a.to,'−'+a.defenderLost,true);}
   }
  }
- $('boardTitle').textContent=map.name;$('boardSubtitle').textContent=map.subtitle;
+ $('boardTitle').textContent=map.name;$('boardSubtitle').textContent=track?'Hamle yapılan bölgeye geçici yakınlaşma':zf?zf.name+' · '+zf.territories.length+' alt bölge':map.subtitle;
  $('inspectSelect').value=inspected===null?'':String(inspected);renderInspect();
 }
 function renderInspect(){
@@ -219,20 +238,20 @@ function renderInspect(){
  if(!t){box.append(elem('span','hint','Bir bölgenin ayrıntılarını görmek için haritada bölgeye tıkla.'));return;}
  const p=owner(t.owner,source),z=mapDef().zones.find(x=>x.id===t.zone);
  const dot=elem('span','dot');dot.style.setProperty('--p',p?.color||'#78899b');
- box.append(dot,elem('b','',t.name),elem('span','detail',(p?.name||'—')+' · '+t.troops+' asker'),resourcePill(RES[t.resource]),elem('span','detail',z.name+' · tamamı +'+z.bonus+' asker'));
+ box.append(dot,elem('b','',t.name),elem('span','detail',(p?.name||'—')+' · '+t.troops+' asker'),resourcePill(RES[t.resource]),elem('span','detail',z.name+' · tamamı +'+z.bonus+' asker'));const def=mapDef().territories[t.id];box.append(elem('p','resource-reason',def.resourceReason||''));if(def.districts?.length){const d=elem('details','district-details');d.append(elem('summary','',def.districts.length+' yerel idari birim'),elem('p','',def.districts.join(' · ')));box.append(d);}const zoom=elem('button','secondary compact','Kuşağa yakınlaş');zoom.onclick=()=>{zoneFocus=z.id;setZoom(1);render();};box.append(zoom);
 }
 function renderZones(source){
- const box=$('zones');box.replaceChildren();const p=owner(me(),source);
+ const box=$('zones'),scroll=box.scrollTop;box.replaceChildren();const p=owner(me(),source);
  for(const z of mapDef().zones){
   const count=z.territories.filter(id=>terr(id,source).owner===me()).length,all=z.territories.length,complete=count===all;
   const keeper=source.players.find(p=>z.territories.every(i=>terr(i,source).owner===p.id));
-  const row=elem('button','zone'+(zoneFocus===z.id?' selected':'')+(complete?' complete':''));row.style.setProperty('--z',z.color);
+  const row=elem('button','zone'+(zoneFocus===z.id?' selected':'')+(complete?' complete':''));row.style.setProperty('--z',keeper?.color||z.color);
   const top=elem('div','zone-head');top.append(elem('span','',z.name),elem('span','','+'+z.bonus));
   const meta=elem('div','zone-meta');meta.append(elem('span','',count+'/'+all+' sende'),elem('span','',keeper?(keeper.id===me()?'Tamamlandı':keeper.name):'Bölünmüş'));
   const track=elem('div','zone-track'),bar=elem('i');bar.style.width=(count/all*100)+'%';track.append(bar);row.append(top,meta,track);
-  row.onclick=()=>{zoneFocus=zoneFocus===z.id?null:z.id;renderBoard();renderZones(source);};box.append(row);
+  row.onclick=()=>{zoneFocus=zoneFocus===z.id?null:z.id;setZoom(1);render();};box.append(row);
  }
- const box2=$('myEconomy');box2.replaceChildren();if(p){box2.append(elem('div','muted','SONRAKİ TUR TAHMİNİ'),elem('b','', '+'+p.income.total+' asker'),elem('div','hint',p.income.resources.length+'/6 farklı kaynak · +'+p.income.resourceBonus+' asker'));const line=elem('div','resource-legend');for(const k of p.income.resources)line.append(resourcePill(RES[k]));box2.append(line);}
+ box.scrollTop=scroll;const box2=$('myEconomy');box2.replaceChildren();if(p){box2.append(elem('div','muted','SONRAKİ TUR TAHMİNİ'),elem('b','', '+'+p.income.total+' asker'),elem('div','hint',p.income.resources.length+'/6 farklı kaynak · +'+p.income.resourceBonus+' asker'));const line=elem('div','resource-legend');for(const k of p.income.resources)line.append(resourcePill(RES[k]));box2.append(line);}
 }
 function renderAction(){
  if(!room||room.status==='lobby')return;
@@ -251,6 +270,14 @@ function renderAction(){
  $('act').textContent=phase==='reinforce'?'Asker yerleştir':phase==='attack'?'Saldır · zar at':'Asker taşı';$('act').hidden=phase==='finished';$('act').disabled=!canAct()||limit<1||!Number.isSafeInteger(amount())||amount()<1||amount()>limit;
  $('next').hidden=phase==='reinforce'||phase==='finished';$('next').textContent=phase==='attack'?'Saldırı aşamasını bitir':'Turu bitir';$('next').disabled=!canAct();
  $('clear').hidden=phase==='finished';$('clear').disabled=!canAct()||selection.length===0;$('battleHelp').hidden=phase!=='attack';
+ const occ=room.occupation,ownOcc=occ?.playerId===me();
+ $('occupationPanel').hidden=!ownOcc||lock;$('oddsPanel').hidden=!(phase==='attack'&&a&&b&&limit>0&&!occ&&turn&&!lock);
+ if(ownOcc){const key=occ.from+':'+occ.to+':'+room.sequence;if(lastOccupation!==key){lastOccupation=key;$('extraTroops').value='0';}$('extraTroops').max=String(occ.maxExtra);$('occupationText').textContent=terr(occ.to).name+' bölgesine '+occ.minMoved+' asker yerleşti. '+occ.maxExtra+' ek askere kadar gönderebilirsin; en az 1 asker kaynakta kalır.';$('occupy').disabled=!canAct()||!Number.isInteger(Number($('extraTroops').value))||Number($('extraTroops').value)<0||Number($('extraTroops').value)>occ.maxExtra;for(const id of ['selectionBox','countRow','act','next','clear'])$(id).hidden=true;if(!lock)$('instructions').textContent='Fethettiğin bölgeye asker yerleşimini onayla.';}else lastOccupation='';
+ if(!$('oddsPanel').hidden){const first=Math.max(1,Math.min(limit,Math.floor(amount())||1)),dd=COMBAT.defenderDice(room.mode,first,b.troops),prob=COMBAT.conquestOdds(a.troops,b.troops,room.mode,first).probability;$('oddsValue').textContent=prob===null?'Çok büyük ordu':'%'+(prob*100).toLocaleString('tr-TR',{maximumFractionDigits:1});$('oddsBar').style.width=prob===null?'0%':(prob*100)+'%';$('oddsDetail').textContent=first+' saldırı / '+dd+' savunma zarı. İlk atış bu seçimle, devamı azami zarla; takviye almadan tüm bölgeyi alma olasılığı.';}
+ $('battleExample').replaceChildren(...['6 > 5','5 > 4',room.mode==='matched'?'2 < 3':'2 —'].map(t=>elem('span','',t)));$('battleExplanation').textContent=room.mode==='matched'?'3 × 3 örneği: savunan 2, saldıran 1 asker kaybeder. Savunma ordusu azsa daha az zar atılır.':'Klasik örnek: savunan 2 asker kaybeder, üçüncü saldırı zarı eşleşmez.';
+
+
+
 }
 function diceFace(n){return ['','⚀','⚁','⚂','⚃','⚄','⚅'][n];}
 function diceTeam(label,values,def,rolling){
@@ -265,7 +292,7 @@ function renderActivity(){
  const title=elem('span','activity-title');top.append(title);box.append(top);const name=id=>terr(id)?.name||'—';
  if(a.kind==='turn'){title.textContent='Sıra değişti · '+phaseNames[a.nextPhase];box.append(elem('div','activity-text',`+${a.income.total} takviye: temel ${a.income.base} + kaynak ${a.income.resourceBonus} + kuşak ${a.income.zoneBonus}`));}
  else if(a.kind==='reinforce'){title.textContent=(stage==='before'?'Asker yerleştiriyor':'Takviye tamamlandı')+' · '+name(a.to);box.append(elem('div','activity-text',`+${a.count} asker`+(stage==='result'?` · ${a.before} → ${a.after} asker · kalan ${a.remaining}`:'')));if(stage==='result'&&a.nextPhase==='attack')box.append(elem('div','bonus-banner','Saldırı aşaması başladı.'));}
- else if(a.kind==='move'){title.textContent=(stage==='before'?'Asker taşıyor':'Asker taşıdı')+' · '+name(a.from)+' → '+name(a.to);box.append(elem('div','activity-text',a.count+' asker'+(stage==='result'?' hedefe ulaştı.':' yolda…')));}
+ else if(a.kind==='move'||a.kind==='occupy'){title.textContent=(stage==='before'?'Asker taşıyor':'Asker taşıdı')+' · '+name(a.from)+' → '+name(a.to);box.append(elem('div','activity-text',a.count===0?'Fetih yerleşimi onaylandı.':a.count+' asker'+(stage==='result'?' hedefe ulaştı.':' yolda…')));}
  else if(a.kind==='phase'){title.textContent=phaseNames[a.nextPhase]+' aşamasına geçti';box.append(elem('div','activity-text','İstersen bir kez asker taşı veya turu bitir.'));}
  else if(a.kind==='attack'){
   title.textContent=name(a.from)+' → '+name(a.to)+(rolling?' · Zarlar atılıyor…':'');
@@ -276,7 +303,7 @@ function renderActivity(){
    if(a.attackDice.length>a.pairs.length)pairs.append(elem('span','pair',a.attackDice.slice(a.pairs.length).join(', ')+' eşleşmedi'));
    if(a.defenseDice.length>a.pairs.length)pairs.append(elem('span','pair',a.defenseDice.slice(a.pairs.length).join(', ')+' savunma zarı eşleşmedi'));box.append(pairs);
    const result=elem('div','outcome'+(a.captured?' capture':''));result.append(elem('strong','',a.captured?'Bölge ele geçirildi!':'Bölge henüz alınmadı.'),elem('span','',`Saldıran −${a.attackerLost} · savunan −${a.defenderLost}`),elem('span','',a.captured?a.moved+' asker yerleşti.':a.defendersRemaining+' savunma askeri kaldı.'));box.append(result);
-   if(a.captured){box.append(elem('div','activity-text','Kazanılan kaynak: '+RES[a.resource].name+(a.eliminated?' · '+a.defenderName+' elendi.':'')));for(const z of a.earnedZones)box.append(elem('div','bonus-banner',z.name+' tamamlandı · sonraki tur +'+z.bonus+' asker!'));for(const z of a.lostZones)box.append(elem('div','activity-text',a.defenderName+' '+z.name+' bonusunu kaybetti.'));}
+   if(a.captured){box.append(elem('div','activity-text','Kazanılan kaynak: '+RES[a.resource].name+(a.eliminated?' · '+a.defenderName+' elendi.':'')));for(const z of a.earnedZones)box.append(elem('div','bonus-banner','★ KUŞAK TAMAMLANDI · '+z.name+' · sonraki tur +'+z.bonus+' asker!'));for(const z of a.lostZones)box.append(elem('div','activity-text',a.defenderName+' '+z.name+' bonusunu kaybetti.'));}
   }
  }
  if(live){const progress=elem('div','progress'),bar=elem('i');bar.style.setProperty('--duration',Math.max(100,deadline-performance.now())+'ms');progress.append(bar);box.append(progress);}
@@ -290,9 +317,9 @@ function render(){
   const humans=room.players.filter(p=>!p.isAI),bots=room.players.length-humans.length,host=room.hostId===me();
   $('capacity').textContent=room.players.length+'/10 oyuncu';$('hostSettings').hidden=!host;$('waiting').hidden=host;
   $('botCount').replaceChildren();for(let i=0;i<=10-humans.length;i++)$('botCount').add(new Option(String(i),String(i),false,i===bots));
-  $('difficulty').value=room.botDifficulty;$('difficultyHint').textContent={easy:'Daha az saldırır, fırsatları bazen kaçırır.',medium:'Avantajlı saldırıları değerlendirir, kaynaklara önem verir.',hard:'Kuşakları tamamlamaya, bonusları bozmaya ve güçlü cephe kurmaya odaklanır.'}[room.botDifficulty];
+  $('battleMode').value=room.mode;$('animationPace').value=room.pace;$('battleMode').disabled=$('animationPace').disabled=!online||busy;$('battleRuleHint').textContent=COMBAT.MODES[room.mode].description;$('difficulty').value=room.botDifficulty;$('difficultyHint').textContent={easy:'Daha az saldırır, fırsatları bazen kaçırır.',medium:'Avantajlı saldırıları değerlendirir, kaynaklara önem verir.',hard:'Kuşakları tamamlamaya, bonusları bozmaya ve güçlü cephe kurmaya odaklanır.'}[room.botDifficulty];
   $('difficulty').disabled=$('botCount').disabled=!online||busy;$('start').disabled=!online||busy||room.players.length<2||humans.some(p=>!p.connected);
-  $('lobbyInfo').textContent=room.players.length<2?'Başlamak için bir arkadaş veya bot ekle.':humans.some(p=>!p.connected)?'Çevrim dışı oyuncunun dönmesini bekle veya çıkar.':'Maç başlamaya hazır.';return;
+  $('lobbyInfo').textContent=room.players.length<2?'Başlamak için bir arkadaş veya bot ekle.':humans.some(p=>!p.connected)?'Çevrim dışı oyuncunun dönmesini bekle veya çıkar.':'Maç başlamaya hazır.';$('lobbyInfo').textContent+=' '+COMBAT.MODES[room.mode].name+' · '+(room.pace==='detailed'?'Ayrıntılı animasyon':'Normal animasyon')+'.';return;
  }
  const source=presented(),p=source.players[source.turn],inc=source.income||{base:0,resourceBonus:0,zoneBonus:0,total:0};
  $('round').textContent='TUR '+source.round;$('turnDot').style.background=p?.color||'#7abaff';$('turnName').textContent=source.status==='finished'?'Oyun tamamlandı':p.name+(p.id===me()?' (Sen)':'');$('turnHint').textContent=source.status==='finished'?'':locked()?'Hamle gösteriliyor…':mine()?'Sıra sende':p.isAI||!p.connected?'Yapay zekâ oynuyor…':'Oyuncunun hamlesi bekleniyor.';

@@ -6,10 +6,10 @@ const crypto=require('node:crypto');
 const {Server}=require('socket.io');
 const G=require('./game');
 
-function createServer({botDelay=180,paceScale=1,disconnectGrace=30000,roomExpiry=20*60*1000,rng=Math.random}={}){
+function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry=20*60*1000,rng=Math.random}={}){
  const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:16*1024});
  const rooms=new Map(),timers=new Map(),expiry=new Map();
- app.get('/health',(_req,res)=>res.json({ok:true,version:'3.0.0'}));
+ app.get('/health',(_req,res)=>res.json({ok:true,version:'4.0.0'}));
  app.use(express.static(path.join(__dirname,'public')));
  function code(){let c;do{c=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase();}while(rooms.has(c));return c;}
  function cleanName(name){return (typeof name==='string'?name.trim():'').slice(0,24)||'Oyuncu';}
@@ -43,7 +43,7 @@ function createServer({botDelay=180,paceScale=1,disconnectGrace=30000,roomExpiry
  function publish(r){io.to(r.code).emit('room-update',G.view(r));schedule(r);}
  function guard(r){if(r.lockUntil>Date.now())throw Error('Hamle animasyonunun bitmesini bekle.');}
  function commitActivity(r,prev){
-  if(r.sequence!==prev&&r.activity)r.lockUntil=Date.now()+Math.round(r.activity.duration*paceScale);
+  if(r.sequence!==prev&&r.activity)r.lockUntil=Date.now()+Math.round(r.activity.duration*G.PACES[r.pace]*paceScale);
   publish(r);
  }
  function gameAction(r,fn){guard(r);const prev=r.sequence;fn();commitActivity(r,prev);}
@@ -98,9 +98,9 @@ function createServer({botDelay=180,paceScale=1,disconnectGrace=30000,roomExpiry
   });
  }
  io.on('connection',socket=>{
-  action(socket,'create-room',({name,mapId='germany'})=>{
+  action(socket,'create-room',({name,mapId='germany',mode='matched'})=>{
    available(socket);
-   const p=G.player(cleanName(name)),r=G.newRoom(code(),p,mapId);rooms.set(r.code,r);
+   const p=G.player(cleanName(name)),r=G.newRoom(code(),p,mapId,mode);rooms.set(r.code,r);
    const result=session(r,p,socket);publish(r);return result;
   });
   action(socket,'join-room',({code:input,name})=>{
@@ -118,6 +118,7 @@ function createServer({botDelay=180,paceScale=1,disconnectGrace=30000,roomExpiry
   action(socket,'leave-room',()=>{detach(socket,true);return {};});
   action(socket,'set-ai-count',({count})=>{const {r,p}=identity(socket);host(r,p);G.setBots(r,count);publish(r);});
   action(socket,'set-map',({mapId})=>{const {r,p}=identity(socket);host(r,p);G.setMap(r,mapId);publish(r);});
+  action(socket,'set-rules',({mode,pace})=>{const {r,p}=identity(socket);host(r,p);G.setRules(r,{mode,pace});publish(r);});
   action(socket,'set-difficulty',({difficulty,playerId})=>{const {r,p}=identity(socket);host(r,p);G.setDifficulty(r,difficulty,playerId);publish(r);});
   action(socket,'kick-offline',({playerId})=>{
    const {r,p}=identity(socket);host(r,p);
@@ -129,6 +130,7 @@ function createServer({botDelay=180,paceScale=1,disconnectGrace=30000,roomExpiry
   action(socket,'start-game',()=>{const {r,p}=identity(socket);host(r,p);gameAction(r,()=>G.begin(r,rng));});
   action(socket,'reinforce',({territoryId,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.reinforce(r,p.id,territoryId,count));});
   action(socket,'attack',({from,to,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.attack(r,p.id,from,to,count,rng));});
+  action(socket,'occupy',({count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.occupy(r,p.id,count));});
   action(socket,'move-troops',({from,to,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.move(r,p.id,from,to,count));});
   action(socket,'end-phase',()=>{const {r,p}=identity(socket);gameAction(r,()=>G.advance(r,p.id));});
   action(socket,'return-lobby',()=>{
@@ -141,5 +143,5 @@ function createServer({botDelay=180,paceScale=1,disconnectGrace=30000,roomExpiry
  server.on('close',()=>{for(const r of rooms.values())deleteRoom(r);});
  return {app,server,io,rooms};
 }
-if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Mini Risk v3.0 · oyun sunucusu hazır, port '+port));}
+if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Kuşak Hâkimiyeti v4.0 · oyun sunucusu hazır, port '+port));}
 module.exports={createServer};
