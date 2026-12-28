@@ -6,16 +6,16 @@ const crypto=require('node:crypto');
 const {Server}=require('socket.io');
 const G=require('./game');
 
-function createServer({botDelay=800,disconnectGrace=30000,roomExpiry=20*60*1000,rng=Math.random}={}){
+function createServer({botDelay=180,paceScale=1,disconnectGrace=30000,roomExpiry=20*60*1000,rng=Math.random}={}){
  const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:16*1024});
- const rooms=new Map(),timers=new Map(),expiry=new Map(),botProgress=new Map();
- app.get('/health',(_req,res)=>res.json({ok:true,version:'2.1.0'}));
+ const rooms=new Map(),timers=new Map(),expiry=new Map();
+ app.get('/health',(_req,res)=>res.json({ok:true,version:'3.0.0'}));
  app.use(express.static(path.join(__dirname,'public')));
  function code(){let c;do{c=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase();}while(rooms.has(c));return c;}
  function cleanName(name){return (typeof name==='string'?name.trim():'').slice(0,24)||'Oyuncu';}
  function clearTimer(r){clearTimeout(timers.get(r.code));timers.delete(r.code);}
  function clearExpiry(r){clearTimeout(expiry.get(r.code));expiry.delete(r.code);}
- function deleteRoom(r){clearTimer(r);clearExpiry(r);botProgress.delete(r.code);rooms.delete(r.code);}
+ function deleteRoom(r){clearTimer(r);clearExpiry(r);rooms.delete(r.code);}
  const humans=r=>r.players.filter(p=>!p.isAI);
  function schedule(r){
   clearTimer(r);clearExpiry(r);
@@ -23,25 +23,30 @@ function createServer({botDelay=800,disconnectGrace=30000,roomExpiry=20*60*1000,
    if(!humans(r).length){deleteRoom(r);return;}
    const t=setTimeout(()=>deleteRoom(r),roomExpiry);t.unref();expiry.set(r.code,t);return;
   }
+  const waiting=r.lockUntil-Date.now();
+  if(waiting>0){
+   const t=setTimeout(()=>{if(rooms.get(r.code)!==r)return;r.lockUntil=0;publish(r);},waiting+8);
+   t.unref();timers.set(r.code,t);return;
+  }
+  r.lockUntil=0;
   if(r.status!=='playing')return;
   const current=r.players[r.turn];
   if(!current.isAI&&current.connected)return;
   const t=setTimeout(()=>{
    if(rooms.get(r.code)!==r||r.status!=='playing')return;
-   const p=r.players[r.turn];
-   if(!p.isAI&&p.connected)return;
-   const key=r.round+':'+p.id;
-   let progress=botProgress.get(r.code);
-   if(!progress||progress.key!==key){progress={key,attacks:0};botProgress.set(r.code,progress);}
-   try{
-    if(r.phase===G.PHASE.ATTACK&&progress.attacks>=4)G.advance(r,p.id);
-    else{const phase=r.phase;G.aiStep(r,rng);if(phase===G.PHASE.ATTACK&&r.phase===G.PHASE.ATTACK)progress.attacks++;}
-   }catch(err){console.error('Bot hamle hatası:',err.message);return;}
-   publish(r);
+   const p=r.players[r.turn];if(!p.isAI&&p.connected)return;
+   try{const prev=r.sequence;G.aiStep(r,rng);commitActivity(r,prev);}
+   catch(err){console.error('Bot hamle hatası:',err.message);}
   },botDelay);
   t.unref();timers.set(r.code,t);
  }
  function publish(r){io.to(r.code).emit('room-update',G.view(r));schedule(r);}
+ function guard(r){if(r.lockUntil>Date.now())throw Error('Hamle animasyonunun bitmesini bekle.');}
+ function commitActivity(r,prev){
+  if(r.sequence!==prev&&r.activity)r.lockUntil=Date.now()+Math.round(r.activity.duration*paceScale);
+  publish(r);
+ }
+ function gameAction(r,fn){guard(r);const prev=r.sequence;fn();commitActivity(r,prev);}
  function identity(socket){
   const r=rooms.get(socket.data.roomCode);
   const p=r?.players.find(x=>x.id===socket.data.playerId&&x.socketId===socket.id&&!x.isAI);
@@ -93,9 +98,9 @@ function createServer({botDelay=800,disconnectGrace=30000,roomExpiry=20*60*1000,
   });
  }
  io.on('connection',socket=>{
-  action(socket,'create-room',({name})=>{
+  action(socket,'create-room',({name,mapId='germany'})=>{
    available(socket);
-   const p=G.player(cleanName(name)),r=G.newRoom(code(),p);rooms.set(r.code,r);
+   const p=G.player(cleanName(name)),r=G.newRoom(code(),p,mapId);rooms.set(r.code,r);
    const result=session(r,p,socket);publish(r);return result;
   });
   action(socket,'join-room',({code:input,name})=>{
@@ -112,6 +117,8 @@ function createServer({botDelay=800,disconnectGrace=30000,roomExpiry=20*60*1000,
   });
   action(socket,'leave-room',()=>{detach(socket,true);return {};});
   action(socket,'set-ai-count',({count})=>{const {r,p}=identity(socket);host(r,p);G.setBots(r,count);publish(r);});
+  action(socket,'set-map',({mapId})=>{const {r,p}=identity(socket);host(r,p);G.setMap(r,mapId);publish(r);});
+  action(socket,'set-difficulty',({difficulty,playerId})=>{const {r,p}=identity(socket);host(r,p);G.setDifficulty(r,difficulty,playerId);publish(r);});
   action(socket,'kick-offline',({playerId})=>{
    const {r,p}=identity(socket);host(r,p);
    if(r.status!=='lobby')throw Error('Bu işlem yalnızca lobide yapılabilir.');
@@ -119,21 +126,20 @@ function createServer({botDelay=800,disconnectGrace=30000,roomExpiry=20*60*1000,
    if(!target)throw Error('Yalnızca çevrim dışı oyuncular çıkarılabilir.');
    removeLobby(r,target);
   });
-  action(socket,'start-game',()=>{const {r,p}=identity(socket);host(r,p);G.begin(r,rng);publish(r);});
-  action(socket,'reinforce',({territoryId,count})=>{const {r,p}=identity(socket);G.reinforce(r,p.id,territoryId,count);publish(r);});
-  action(socket,'attack',({from,to,count})=>{const {r,p}=identity(socket);G.attack(r,p.id,from,to,count,rng);publish(r);});
-  action(socket,'move-troops',({from,to,count})=>{const {r,p}=identity(socket);G.move(r,p.id,from,to,count);publish(r);});
-  action(socket,'end-phase',()=>{const {r,p}=identity(socket);G.advance(r,p.id);publish(r);});
+  action(socket,'start-game',()=>{const {r,p}=identity(socket);host(r,p);gameAction(r,()=>G.begin(r,rng));});
+  action(socket,'reinforce',({territoryId,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.reinforce(r,p.id,territoryId,count));});
+  action(socket,'attack',({from,to,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.attack(r,p.id,from,to,count,rng));});
+  action(socket,'move-troops',({from,to,count})=>{const {r,p}=identity(socket);gameAction(r,()=>G.move(r,p.id,from,to,count));});
+  action(socket,'end-phase',()=>{const {r,p}=identity(socket);gameAction(r,()=>G.advance(r,p.id));});
   action(socket,'return-lobby',()=>{
    const {r,p}=identity(socket);host(r,p);
    if(r.status!=='finished')throw Error('Maç henüz bitmedi.');
-   r.status='lobby';r.phase=null;r.winner=null;r.log=[];r.lastBattle=null;r.round=0;r.remaining=0;
-   r.territories=G.newRoom(r.code,p).territories;G.assignColors(r);publish(r);
+   guard(r);G.resetLobby(r);publish(r);
   });
   socket.on('disconnect',()=>detach(socket,false));
  });
  server.on('close',()=>{for(const r of rooms.values())deleteRoom(r);});
  return {app,server,io,rooms};
 }
-if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Mini Risk v2.1 · oyun sunucusu hazır, port '+port));}
+if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Mini Risk v3.0 · oyun sunucusu hazır, port '+port));}
 module.exports={createServer};

@@ -1,6 +1,6 @@
 {
   "name": "mini-risk-online",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Risk benzeri online strateji oyunu",
   "main": "server.js",
   "scripts": {
