@@ -46,12 +46,12 @@ test('10 distinct connections on USA map, extra client rejected',async t=>{
  const host=await ask(cs[0],'create-room',{name:'Host',mapId:'usa'});assert.ok(host.ok);
  for(let i=1;i<10;i++)assert.ok((await ask(cs[i],'join-room',{code:host.code,name:'P'+i})).ok);
  assert.equal((await ask(cs[10],'join-room',{code:host.code,name:'Extra'})).ok,false);assert.ok((await ask(cs[0],'start-game')).ok);
- await waitFor(()=>Array.from({length:10},(_,i)=>views[i]?.status==='playing').every(Boolean));assert.ok(views.slice(0,10).every(v=>JSON.stringify(v)===JSON.stringify(views[0])));assert.equal(views[0].territories.length,111);
+ await waitFor(()=>Array.from({length:10},(_,i)=>views[i]?.status==='playing').every(Boolean));assert.ok(views.slice(0,10).every(v=>JSON.stringify(v)===JSON.stringify(views[0])));assert.equal(views[0].territories.length,111);assert.ok(views[0].players.every(p=>p.territoryCount===3&&p.troops===6));assert.equal(views[0].neutralCount,81);
 });
 
 test('quick attack is server-authoritative, synchronized, and locked during animation',async t=>{
  let rolls=[];const {client}=await setup(t,{paceScale:.03,rng:()=>rolls.shift()??.3});const a=await client(),b=await client();let va,vb;a.on('room-update',r=>va=r);b.on('room-update',r=>vb=r);
- const host=await ask(a,'create-room',{name:'A'});assert.ok(host.ok);const joined=await ask(b,'join-room',{code:host.code,name:'B'});assert.ok(joined.ok);assert.ok((await ask(a,'start-game')).ok);
+ const host=await ask(a,'create-room',{name:'A',mapId:'europe'});assert.ok(host.ok);const joined=await ask(b,'join-room',{code:host.code,name:'B'});assert.ok(joined.ok);assert.ok((await ask(a,'start-game')).ok);
  await waitFor(()=>va?.status==='playing'&&va.busyMs===0);
  const src=va.territories.find(x=>x.owner===host.playerId&&x.neighbors.some(n=>va.territories[n].owner!==host.playerId)),dst=va.territories[src.neighbors.find(n=>va.territories[n].owner!==host.playerId)];
  assert.ok((await ask(a,'reinforce',{territoryId:src.id,count:va.remaining})).ok);
@@ -61,4 +61,44 @@ test('quick attack is server-authoritative, synchronized, and locked during anim
  await waitFor(()=>va?.activity?.quick&&vb?.activity?.quick);assert.equal(va.activity.captured,true);assert.equal(va.activity.defenderLost,2);assert.equal(va.activity.rounds,1);assert.equal(va.territories[dst.id].owner,host.playerId);assert.deepEqual(va.activity,vb.activity);
  assert.equal((await ask(a,'end-phase')).ok,false);
  await waitFor(()=>va.busyMs===0);if(va.occupation)assert.ok((await ask(a,'occupy',{count:0})).ok);
+});
+
+test('developer mode authorizes only the host and synchronizes audited commands',async t=>{
+ const {client,rooms}=await setup(t,{paceScale:.02,rng:()=>.2});
+ const a=await client(),b=await client();let va,vb;a.on('room-update',r=>va=r);b.on('room-update',r=>vb=r);
+ const h=await ask(a,'create-room',{name:'Host'}),j=await ask(b,'join-room',{code:h.code,name:'Guest'});assert.ok(h.ok&&j.ok);
+ assert.equal((await ask(b,'set-dev-mode',{enabled:true})).ok,false);
+ assert.equal((await ask(a,'dev-command',{command:'/asker 100',territoryId:0})).ok,false);
+ assert.ok((await ask(a,'set-dev-mode',{enabled:true})).ok);await waitFor(()=>va?.devMode&&vb?.devMode);
+ assert.ok((await ask(a,'start-game')).ok);await waitFor(()=>va?.status==='playing'&&va.busyMs===0);
+ assert.equal((await ask(a,'set-dev-mode',{enabled:false})).ok,false);
+ const own=va.territories.find(x=>x.owner===h.playerId),old=own.troops,enemy=va.territories.find(x=>x.owner!==h.playerId);
+ assert.equal((await ask(b,'dev-command',{command:'/asker 100',territoryId:own.id,playerId:h.playerId})).ok,false);
+ assert.equal((await ask(b,'dev-command',{command:'/pasifbot'})).ok,false);
+ assert.equal((await ask(a,'dev-command',{command:'/asker 1001',territoryId:own.id})).ok,false);
+ assert.equal((await ask(a,'dev-command',{command:'/asker 100',territoryId:enemy.id})).ok,false);
+ assert.ok((await ask(a,'dev-command',{command:'/asker 100',territoryId:own.id})).ok);
+ await waitFor(()=>va.territories[own.id].troops===old+100&&vb.territories[own.id].troops===old+100&&va.busyMs===0);
+ assert.ok(vb.log.some(x=>x.includes('[TEST] Host')));
+ assert.ok((await ask(a,'dev-command',{command:'/fethet 10',territoryId:enemy.id})).ok);await waitFor(()=>vb.territories[enemy.id].owner===h.playerId&&va.busyMs===0);
+ assert.equal(vb.territories[enemy.id].troops,10);
+ a.disconnect();await waitFor(()=>vb.hostId===j.playerId);
+ const c=await client();assert.ok((await ask(c,'resume-room',h)).ok);
+ assert.equal((await ask(c,'dev-command',{command:'/asker 1',territoryId:own.id})).ok,false);
+ const bOwn=vb.territories.find(x=>x.owner===j.playerId);assert.ok((await ask(b,'dev-command',{command:'/asker 1',territoryId:bOwn.id})).ok);
+ assert.equal(rooms.get(h.code).hostId,j.playerId);
+});
+test('normal matches reject even host developer commands and late mode activation',async t=>{
+ const {client}=await setup(t,{paceScale:0,rng:()=>.2});const a=await client(),b=await client();let v;a.on('room-update',r=>v=r);
+ const h=await ask(a,'create-room',{name:'Host'});assert.ok((await ask(b,'join-room',{code:h.code,name:'Guest'})).ok);assert.ok((await ask(a,'start-game')).ok);await waitFor(()=>v?.status==='playing');
+ assert.equal(v.devMode,false);assert.equal((await ask(a,'set-dev-mode',{enabled:true})).ok,false);const own=v.territories.find(x=>x.owner===h.playerId);
+ assert.equal((await ask(a,'dev-command',{command:'/asker 100',territoryId:own.id})).ok,false);
+ assert.equal((await ask(a,'dev-command',{command:'/pasifbot'})).ok,false);assert.equal(v.botsPaused,false);
+});
+test('pause command stops scheduled bot actions, resume allows them',async t=>{
+ const {client}=await setup(t,{paceScale:.04,botDelay:100,rng:()=>.2});const a=await client();let v;a.on('room-update',r=>v=r);
+ const h=await ask(a,'create-room',{name:'Host'});assert.ok((await ask(a,'set-ai-count',{count:1})).ok);assert.ok((await ask(a,'set-dev-mode',{enabled:true})).ok);assert.ok((await ask(a,'start-game')).ok);
+ assert.ok((await ask(a,'dev-command',{command:'/pasifbot'})).ok);await waitFor(()=>v?.botsPaused&&v.busyMs===0);if(!v.players[v.turn].isAI){assert.ok((await ask(a,'dev-command',{command:'/turbitir'})).ok);await waitFor(()=>v.players[v.turn].isAI&&v.busyMs===0);}
+ const seq=v.sequence;await new Promise(r=>setTimeout(r,350));assert.equal(v.sequence,seq);
+ assert.ok((await ask(a,'dev-command',{command:'/aktifbot'})).ok);await waitFor(()=>v.sequence>seq);
 });

@@ -1,6 +1,6 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),G=require('../game');
-function setup(n=2,map='germany',mode='classic'){const a=G.player('A'),b=G.player('B'),r=G.newRoom('TEST',a,map,mode);G.addHuman(r,b);G.setBots(r,n-2);G.begin(r,()=>.5);return {r,a,b};}
+function setup(n=2,map='germany',mode='classic'){const a=G.player('A'),b=G.player('B'),r=G.newRoom('TEST',a,map,mode);G.addHuman(r,b);G.setBots(r,n-2);G.begin(r,()=>.5);r.turn=r.firstSeat=0;r.openingPending=r.players.map(p=>p.id);r.income=G.projectedIncome(r,a.id);r.openingPending=r.openingPending.filter(id=>id!==a.id);r.remaining=r.income.total;return {r,a,b};}
 const sequence=(...values)=>()=>values.shift()??.5;
 function assign(r,a,b){r.territories.forEach(t=>{t.owner=b.id;t.troops=2;});}
 test('maps have 50/111/32 symmetric, connected game territories, all resource and zone definitions valid',()=>{
@@ -8,7 +8,7 @@ test('maps have 50/111/32 symmetric, connected game territories, all resource an
   const def=G.MAPS[map];assert.equal(def.territories.length,number);assert.equal(def.zones.length,{germany:16,usa:50,europe:8}[map]);assert.ok(def.zones.every(z=>z.paths.length&&z.territories.length&&z.bonus>0));
   const reached=new Set([0]),queue=[0];for(const i of queue)for(const n of def.territories[i].neighbors)if(!reached.has(n)){reached.add(n);queue.push(n);}assert.equal(reached.size,number);
   for(const t of def.territories){assert.ok(t.paths.length);assert.ok(G.RESOURCES[t.resource]);assert.equal(def.zones.filter(z=>z.territories.includes(t.id)).length,1);for(const x of t.neighbors)assert.ok(def.territories[x].neighbors.includes(t.id));}
-  for(let n=2;n<=10;n++){const {r}=setup(n,map),sizes=r.players.map(p=>G.owned(r,p.id).length);assert.ok(Math.min(...sizes)>=1);assert.ok(Math.max(...sizes)-Math.min(...sizes)<=1);assert.ok(r.territories.every(t=>t.troops===2));}
+  for(let n=2;n<=10;n++){const {r}=setup(n,map),sizes=r.players.map(p=>G.owned(r,p.id).length);assert.ok(Math.min(...sizes)>=1);assert.equal(Math.max(...sizes),Math.min(...sizes));assert.equal(sizes[0],Math.floor(32/n));assert.ok(r.territories.every(t=>t.troops===2));}
  }
 });
 test('resource diversity and whole-zone bonus apply next turn; one resource repeated does not compound',()=>{
@@ -93,4 +93,52 @@ test('sampled complete battles agree with exact published classic maths',()=>{
 test('all fifty US states, all sixteen German states, real grouped districts and coastal resources',()=>{
  const de=G.MAPS.germany,us=G.MAPS.usa;assert.ok(us.zones.some(z=>z.id==='AK'));assert.ok(us.zones.some(z=>z.id==='HI'));assert.ok(us.zones.some(z=>z.id==='TX'));assert.equal(de.territories.flatMap(t=>t.districts).length,401);assert.ok(us.territories.flatMap(t=>t.districts).length>3000);
  assert.ok(de.territories.every(t=>t.resourceReason&&t.districts.length));assert.ok(us.territories.every(t=>t.resourceReason&&t.districts.length));
+});
+
+test('all maps and 2–10 players receive identical regions, army, opening bonus, resource diversity, and no automatic zone conquests',()=>{
+ const ranges=[.013,.18,.39,.53,.81,.97];
+ for(let n=2;n<=10;n++)for(const seed of ranges){
+  let baseline=null;
+  for(const map of Object.keys(G.MAPS)){
+   const a=G.player('Host'),r=G.newRoom('BAL',a,map);G.setBots(r,n-1);G.begin(r,()=>seed);const p=r.startBalance;
+   const stats=r.players.map(player=>({territories:G.owned(r,player.id).length,troops:G.owned(r,player.id).reduce((s,t)=>s+t.troops,0),income:G.income(r,player.id),first:G.projectedIncome(r,player.id)}));
+   for(const s of stats){assert.equal(s.territories,p.perPlayer);assert.equal(s.troops,p.troops);assert.equal(s.income.zoneBonus,0);assert.equal(s.income.resourceBonus,p.resourceBonus);assert.equal(s.income.resources.length,p.diversity);assert.equal(s.first.total,p.opening);}
+   assert.equal(G.owned(r,null).length,p.neutral);assert.ok(G.owned(r,null).every(t=>t.troops===2));assert.equal(r.remaining,p.opening);
+   const shared=[p.perPlayer,p.troops,p.opening,p.diversity];if(baseline)assert.deepEqual(shared,baseline);else baseline=shared;
+  }
+ }
+});
+test('neutral capture is valid, grants resources, never eliminates a phantom player, and does not award neutral income',()=>{
+ const {r,a,b}=setup();const src=r.territories[0],dst=r.territories[src.neighbors[0]];
+ assign(r,a,b);src.owner=a.id;src.troops=9;dst.owner=null;dst.troops=2;r.phase='attack';
+ const x=G.quickAttack(r,a.id,src.id,dst.id,sequence(.99,.99,.99,0,0));
+ assert.equal(x.captured,true);assert.equal(x.defenderName,'Tarafsız');assert.equal(x.defenderId,null);assert.equal(x.eliminated,false);assert.equal(dst.owner,a.id);assert.equal(G.income(r,null).total,0);assert.equal(r.status,'playing');
+});
+test('neutral territories must be conquered before game ends',()=>{
+ const {r,a,b}=setup();r.territories.forEach(t=>{t.owner=a.id;t.troops=2;});const src=r.territories[0],dst=r.territories[src.neighbors[0]];const neutral=r.territories.find(t=>t.id!==src.id&&t.id!==dst.id);src.troops=8;dst.owner=b.id;neutral.owner=null;r.phase='attack';
+ const x=G.quickAttack(r,a.id,src.id,dst.id,sequence(.99,.99,.99,0,0));assert.equal(x.eliminated,true);assert.equal(r.status,'playing');
+});
+test('first seat varies by seed, and identical opening grant persists until each first turn',()=>{
+ const first=new Set();for(let i=1;i<=12;i++)first.add(G.BALANCE.allocate('europe',4,()=>i/13).firstSeat);assert.ok(first.size>=3);
+ const a=G.player('Host'),r=G.newRoom('BAL',a);G.setBots(r,3);G.begin(r,()=>.42);const initialSeat=r.firstSeat,grant=r.startBalance.opening;
+ for(let i=0;i<4;i++){const id=r.players[r.turn].id;assert.equal(r.remaining,grant);assert.equal(r.income.opening,true);r.phase='fortify';G.advance(r,id);}
+ assert.equal(r.turn,initialSeat);assert.equal(r.round,2);assert.equal(r.openingPending.length,0);assert.equal(r.income.opening,undefined);
+});
+test('developer mode is opt-in, host-only and validated; army changes are server-side',()=>{
+ const {r,a,b}=setup();const own=G.owned(r,a.id)[0],enemy=r.territories.find(t=>t.owner!==a.id),before=own.troops;
+ assert.equal(r.devMode,false);assert.throws(()=>G.devCommand(r,a.id,'/asker 100',own.id),/kapalı/);assert.throws(()=>G.setDevMode(r,a.id,true),/lobide/);
+ r.status='lobby';assert.throws(()=>G.setDevMode(r,b.id,true),/oda sahibi/);assert.throws(()=>G.setDevMode(r,a.id,'true'));G.setDevMode(r,a.id,true);r.status='playing';
+ assert.throws(()=>G.devCommand(r,b.id,'/asker 100',own.id),/oda sahibi/);
+ for(const command of ['/asker -1','/asker 1001','/asker 1.5','/asker 100 extra','console.log(100)'])assert.throws(()=>G.devCommand(r,a.id,command,own.id));
+ assert.throws(()=>G.devCommand(r,a.id,'/asker 100',enemy.id));assert.equal(own.troops,before);
+ G.devCommand(r,a.id,'/asker 100',own.id);assert.equal(own.troops,before+100);assert.equal(r.activity.kind,'dev');assert.ok(r.log.at(-1).includes('[TEST]'));
+ G.devCommand(r,a.id,'/takviye 25');assert.equal(r.income.devBonus,25);assert.equal(r.remaining,r.income.total);
+ G.devCommand(r,a.id,'/fethet 10',enemy.id);assert.equal(enemy.owner,a.id);assert.equal(enemy.troops,10);
+ G.devCommand(r,a.id,'/pasifbot');assert.equal(r.botsPaused,true);const seq=r.sequence;G.aiStep(r);assert.equal(r.sequence,seq);
+ G.devCommand(r,a.id,'/aktifbot');assert.equal(r.botsPaused,false);
+ G.devCommand(r,a.id,'/turbitir');assert.equal(r.players[r.turn].id,b.id);assert.equal(r.phase,'reinforce');
+});
+test('forced capture of current players final territory advances safely even if neutrals remain',()=>{
+ const {r,a,b}=setup();r.devMode=true;const dst=r.territories[0];r.territories.forEach(t=>{t.owner=a.id;t.troops=2;});dst.owner=b.id;r.territories[1].owner=null;r.turn=1;r.phase='attack';
+ G.devCommand(r,a.id,'/fethet',dst.id);assert.equal(dst.owner,a.id);assert.equal(r.status,'playing');assert.equal(r.players[r.turn].id,a.id);assert.equal(r.phase,'reinforce');
 });

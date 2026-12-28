@@ -1,13 +1,13 @@
-# Kuşak Hâkimiyeti — v4.1.0
+# Kuşak Hâkimiyeti — v4.3.0
 
 2–10 oyunculu, gerçek zamanlı bağlantılı, sıra tabanlı tarayıcı strateji oyunu. Node.js, Express, Socket.IO. İnsanlar ve isteğe bağlı üç seviyede bot. Her oda sunucuda bağımsız.
 
 ## Mevcut GitHub + Render sunucunu güncelleme
 
-1. ZIP dosyasını çıkart. İçindeki `package.json`, `package-lock.json`, `server.js`, `game.js`, `public`, `test`, `licenses` ve `README.md` dosyalarını **mevcut GitHub deposunun köküne** yükle. Aynı isimli dosyaları değiştir. ZIP'in kendisini depoya yükleme.
+1. ZIP dosyasını çıkart. İçindeki `package.json`, `package-lock.json`, `server.js`, `game.js`, `balance.js`, `public`, `test`, `licenses` ve `README.md` dosyalarını **mevcut GitHub deposunun köküne** yükle. Aynı isimli dosyaları değiştir. ZIP'in kendisini depoya yükleme.
 2. GitHub'da **Commit changes** ile kaydet. Mevcut Render servisi otomatik dağıtım açıksa yeni commit'i dağıtır; değilse servis üzerinden **Manual Deploy → Deploy latest commit**.
 3. Mevcut sunucu ayarları: Build Command `npm install`, Start Command `npm start`. Node.js çalışır. Port olarak sunucunun `PORT` ortam değişkeni kullanılır.
-4. Dağıtım başarılı olduğunda eski oyun bağlantısını aç. Gerekirse Ctrl+F5 ile güncelle. Sağlık kontrolü: `/health` adresi `version: 4.1.0` döndürür.
+4. Dağıtım başarılı olduğunda eski oyun bağlantısını aç. Gerekirse Ctrl+F5 ile güncelle. Sağlık kontrolü: `/health` adresi `version: 4.3.0` döndürür.
 5. Yeni oda oluştur; arkadaşına oda kodunu veya davet bağlantısını gönder. Eski sürümde açık oyunlar taşınmaz.
 
 Yerel deneme:
@@ -26,6 +26,40 @@ Tarayıcı: http://localhost:3000. Testler: `npm test`.
 | Avrupa | 32 | 8 coğrafi grup |
 
 Almanya'da 401 gerçek Kreis/Landkreis ve bağımsız şehir, ABD'de gerçek county sınırları oynanabilir gruplara birleştirilmiştir. Berlin ve Hamburg gibi şehir eyaletleri tek idari birim olarak temsil edilir. ABD'de District of Columbia oyun dengesi için Maryland grubunda temsil edilir. Alaska ve Hawaii dahil. Alt bölgelerin içerdiği idari birimlerin listesi, bölge seçimiyle açılır. Kuşak seçimi haritaya yakınlaşır; tüm haritayı görmek için "Tüm harita" düğmesini kullan. Siyaha yakın kalın çizgi bölünmüş kuşak, oyuncu renginde ışıklı çizgi bütün bir kuşağın tek sahibi olduğunu gösterir. Kesik bağlantılar uzak veya deniz üzerinden geçişlerdir.
+
+## Geliştirici modu (v4.3)
+
+Oda sahibi lobide **Geliştirici modu** kutusunu açıp maçı başlatır. Maç görünümünde sağda geliştirici konsolu görünür. Mod varsayılan olarak kapalıdır; maç başladıktan sonra değiştirilemez. Bütün katılımcılar test modu uyarısını ve test komutlarının günlüğünü görür; komut paneli yalnızca oda sahibine görünür. Oda sahibi değişirse yetki yeni sahibine geçer. Sunucu her komutta yetkiyi ve modun açık olduğunu doğrular; tarayıcıdan yetki taklidi yapılamaz.
+
+| Komut | Açıklama |
+|---|---|
+| `/asker 100` | Haritadan seçili **kendi** bölgesine 100 asker ekler. Kendi sıran olması gerekmez. |
+| `/takviye 100` | Kendi takviye aşamanda yerleştirilebilir asker havuzuna 100 ekler. |
+| `/fethet` | Seçili düşman veya tarafsız bölgeyi 2 askerle ele geçirir. |
+| `/fethet 10` | Aynı işlemi 10 askerle yapar. |
+| `/turbitir` | Mevcut oyuncunun turunu, kalan takviye ve fetih yerleşimi dahil, test amaçlı bitirir. |
+| `/pasifbot` | Botları ve bağlantısı kesilmiş oyuncuların bot devralmasını durdurur. |
+| `/aktifbot` | Bot hamlelerini yeniden başlatır. |
+
+Asker komutu başına 1–1000, doğrudan test bölgesinde toplam 10.000 asker sınırı vardır. Komutlar rastgele JavaScript çalıştırmaz. Bot kontrolü haricindeki değişiklikler devam eden hamle animasyonu bittikten sonra yapılabilir. Normal odalarda komutlar hiçbir oyuncu tarafından kullanılamaz. Botlar yeni maçta tekrar aktif olur.
+
+## Ortak ve eşit başlangıç (v4.2)
+
+Tüm haritalarda aynı oyuncu sayısı için aynı başlangıç bütçesi uygulanır. En küçük harita 32 bölge olduğundan herkes `floor(32 / oyuncu sayısı)` bölge ve bölge başına 2 asker alır. Kalan bölgeler **tarafsızdır** ve iki savunma askeri içerir. Tarafsızlar oyuncu değildir, takviye almaz ve sıra kullanmaz; diğer topraklar gibi fethedilir. Maçın kazanılması için tarafsız bölgeler de ele geçirilmelidir.
+
+| Oyuncu | Kişi başı bölge | Kişi başı asker | İlk takviye |
+|---:|---:|---:|---:|
+| 2 | 16 | 32 | 6 |
+| 3 | 10 | 20 | 4 |
+| 4 | 8 | 16 | 4 |
+| 5 | 6 | 12 | 4 |
+| 6 | 5 | 10 | 4 |
+| 7–8 | 4 | 8 | 4 |
+| 9–10 | 3 | 6 | 4 |
+
+Dağıtım algoritması kaynak çeşitliliğini, tamamlanmış başlangıç kuşağı olmamasını, tarafsız ve düşman cephelerine erişim dengesini optimize eder. Gerçek coğrafi sınırlar ve kaynak temaları korunur. Berlin/Hamburg gibi tek bölgeli bazı kuşaklar tarafsız başlar. İlk turda, sıra gelene kadar toprak kaybedilmiş olsa bile her yaşayan oyuncu aynı sabit açılış takviyesini alır; ikinci kişisel turundan itibaren standart kaynak ve kuşak ekonomisi geçerlidir. İlk oyuncu kurayla seçilir. İnsanlar ve botlar aynı bütçeye tabidir.
+
+Haritaların fiziksel büyüklüğü ve toplam bölge sayısı değişmez; ABD gibi daha büyük haritalarda daha çok tarafsız bölge bulunduğundan maçlar daha uzun sürebilir. Başlangıç güçleri eşit olsa da coğrafi konumlar birebir simetrik değildir.
 
 ## Savaş matematiği
 

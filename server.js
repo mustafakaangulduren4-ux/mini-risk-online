@@ -9,7 +9,7 @@ const G=require('./game');
 function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry=20*60*1000,rng=Math.random}={}){
  const app=express(),server=http.createServer(app),io=new Server(server,{maxHttpBufferSize:16*1024});
  const rooms=new Map(),timers=new Map(),expiry=new Map();
- app.get('/health',(_req,res)=>res.json({ok:true,version:'4.1.0'}));
+ app.get('/health',(_req,res)=>res.json({ok:true,version:'4.3.0'}));
  app.use(express.static(path.join(__dirname,'public')));
  function code(){let c;do{c=crypto.randomBytes(4).toString('hex').slice(0,6).toUpperCase();}while(rooms.has(c));return c;}
  function cleanName(name){return (typeof name==='string'?name.trim():'').slice(0,24)||'Oyuncu';}
@@ -29,11 +29,11 @@ function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry
    t.unref();timers.set(r.code,t);return;
   }
   r.lockUntil=0;
-  if(r.status!=='playing')return;
+  if(r.status!=='playing'||r.botsPaused)return;
   const current=r.players[r.turn];
   if(!current.isAI&&current.connected)return;
   const t=setTimeout(()=>{
-   if(rooms.get(r.code)!==r||r.status!=='playing')return;
+   if(rooms.get(r.code)!==r||r.status!=='playing'||r.botsPaused)return;
    const p=r.players[r.turn];if(!p.isAI&&p.connected)return;
    try{const prev=r.sequence;G.aiStep(r,rng);commitActivity(r,prev);}
    catch(err){console.error('Bot hamle hatası:',err.message);}
@@ -117,6 +117,12 @@ function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry
   });
   action(socket,'leave-room',()=>{detach(socket,true);return {};});
   action(socket,'set-ai-count',({count})=>{const {r,p}=identity(socket);host(r,p);G.setBots(r,count);publish(r);});
+  action(socket,'set-dev-mode',({enabled})=>{const {r,p}=identity(socket);host(r,p);G.setDevMode(r,p.id,enabled);publish(r);});
+  action(socket,'dev-command',({command,territoryId})=>{
+   const {r,p}=identity(socket);host(r,p);
+   const botControl=typeof command==='string'&&['/pasifbot','/aktifbot'].includes(command.trim().toLowerCase());
+   if(!botControl)guard(r);const prev=r.sequence,result=G.devCommand(r,p.id,command,territoryId);commitActivity(r,prev);return {message:result};
+  });
   action(socket,'set-map',({mapId})=>{const {r,p}=identity(socket);host(r,p);G.setMap(r,mapId);publish(r);});
   action(socket,'set-rules',({mode,pace})=>{const {r,p}=identity(socket);host(r,p);G.setRules(r,{mode,pace});publish(r);});
   action(socket,'set-difficulty',({difficulty,playerId})=>{const {r,p}=identity(socket);host(r,p);G.setDifficulty(r,difficulty,playerId);publish(r);});
@@ -144,5 +150,5 @@ function createServer({botDelay=650,paceScale=1,disconnectGrace=30000,roomExpiry
  server.on('close',()=>{for(const r of rooms.values())deleteRoom(r);});
  return {app,server,io,rooms};
 }
-if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Kuşak Hâkimiyeti v4.1 · oyun sunucusu hazır, port '+port));}
+if(require.main===module){const {server}=createServer();const port=process.env.PORT||3000;server.listen(port,'0.0.0.0',()=>console.log('Kuşak Hâkimiyeti v4.3 · oyun sunucusu hazır, port '+port));}
 module.exports={createServer};

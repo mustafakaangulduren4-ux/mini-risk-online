@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id),{maps:MAPS,resources:RES}=window.MAP_DATA;
-const socket=io(),STORAGE='kusak-hakimiyeti-v41',difficultyNames={easy:'Kolay',medium:'Orta',hard:'Zor'},phaseNames={reinforce:'Takviye',attack:'Saldırı',fortify:'Asker taşıma',finished:'Maç bitti'};
+const socket=io(),STORAGE='kusak-hakimiyeti-v43',difficultyNames={easy:'Kolay',medium:'Orta',hard:'Zor'},phaseNames={reinforce:'Takviye',attack:'Saldırı',fortify:'Asker taşıma',finished:'Maç bitti'};
 let attackType="quick",room=null,queued=null,session=null,selection=[],inspected=null,zoneFocus=null,online=false,busy=false,limit=0,noticeTimer,deadline=0,unlockTimer,lastSeq=0,anim=null,animTimers=[],rollTimer=null,renderedMap=null,nodes=[],arrowLayer=null,floatLayer=null,zoneNodes=[],lastOccupation='',zoom=1,activityKey='',soundOn=true,audio=null;
 try{session=JSON.parse(sessionStorage.getItem(STORAGE)||'null');soundOn=localStorage.getItem('kusak-hakimiyeti-sound')!=='off';}catch{}
 const urlCode=new URL(location.href).searchParams.get('oda');if(urlCode)$('code').value=urlCode.toUpperCase().slice(0,6);
@@ -41,7 +41,7 @@ function receive(r){
  const prior=room,changed=!prior||prior.code!==r.code||prior.mapId!==r.mapId;
  deadline=performance.now()+r.busyMs;clearTimeout(unlockTimer);
  if(r.busyMs>0)unlockTimer=setTimeout(render,r.busyMs+50);
- if(changed){clearAnim();lastSeq=0;inspected=null;zoneFocus=null;renderedMap=null;zoom=1;}
+ if(changed){$('devFeedback').textContent='';$('devInput').value='';clearAnim();lastSeq=0;inspected=null;zoneFocus=null;renderedMap=null;zoom=1;}
  if(!prior||prior.phase!==r.phase||prior.turn!==r.turn||prior.round!==r.round||prior.status!==r.status||changed)selection=[];
  room=r;
  if(selection.length){const a=terr(selection[0]),b=terr(selection[1]);if(a?.owner!==me()||(r.phase!=='reinforce'&&a.troops<=1))selection=[];else if(r.phase==='attack'&&b?.owner===me())selection=[a.id];}
@@ -85,6 +85,28 @@ $('difficulty').onchange=()=>send('set-difficulty',{difficulty:$('difficulty').v
 $('animationPace').onchange=()=>send('set-rules',{pace:$('animationPace').value});
 $('focusSelect').onchange=()=>{zoneFocus=$('focusSelect').value||null;setZoom(1);render();};$('focusReset').onclick=()=>{zoneFocus=null;setZoom(1);render();};
 $('extraTroops').oninput=()=>renderAction();$('occupy').onclick=()=>send('occupy',{count:Number($('extraTroops').value)});
+$('devMode').onchange=()=>send('set-dev-mode',{enabled:$('devMode').checked});
+function runDev(command){
+ if(!room?.devMode||room.hostId!==me()||room.status!=='playing')return showNotice('Bu komut yalnızca test odasının sahibine açık.');
+ if(!command.trim())return;
+ send('dev-command',{command,territoryId:inspected},res=>{$('devFeedback').textContent=res.message||'Komut uygulandı.';$('devInput').value='';});
+}
+$('devForm').onsubmit=e=>{e.preventDefault();runDev($('devInput').value);};
+document.querySelectorAll('[data-dev]').forEach(b=>b.onclick=()=>runDev(b.dataset.dev));
+$('devPause').onclick=()=>runDev(room.botsPaused?'/aktifbot':'/pasifbot');
+function renderDev(){
+ const host=room.hostId===me(),panel=room.devMode&&host&&room.status==='playing';
+ $('devBanner').hidden=!room.devMode;
+ $('devBanner').textContent='GELİŞTİRİCİ MODU AÇIK · Yalnızca oda sahibi test komutlarını kullanabilir.'+(room.botsPaused?' · Botlar duraklatıldı.':'');
+ $('devPanel').hidden=!panel;
+ if(!panel)return;
+ const t=terr(inspected),p=t?owner(t.owner):null;
+ $('devTarget').textContent=t?t.name+' · '+(p?.name||'Tarafsız')+' · '+t.troops+' asker':'Haritadan bir bölge seç';
+ const disabled=!online||busy||locked();
+ $('devInput').disabled=$('devRun').disabled=disabled;
+ document.querySelectorAll('[data-dev]').forEach(b=>{b.disabled=disabled||(b.dataset.dev==='/asker 100'&&(!t||t.owner!==me()))||(b.dataset.dev==='/fethet'&&(!t||t.owner===me()));});
+ $('devPause').disabled=!online||busy;$('devPause').textContent=room.botsPaused?'Botları başlat':'Botları durdur';
+}
 $('start').onclick=()=>send('start-game');$('returnLobby').onclick=()=>send('return-lobby');
 $('clear').onclick=()=>{selection=[];render();};
 $('minus').onclick=()=>{$('count').value=Math.max(1,amount()-1);renderAction();};
@@ -110,15 +132,15 @@ function validTarget(id){const a=terr(selection[0]),b=terr(id);if(!a||!b||a.id==
 function selectTerritory(id){
  const t=terr(id);if(!t)return;inspected=id;
  if(!canAct()||room.occupation||room.phase==='fortify'&&room.moved){render();return;}
- const a=terr(selection[0]);
+ const a=terr(selection[0]),devInspect=room.devMode&&room.hostId===me();
  if(room.phase==='reinforce'){
-  if(t.owner!==me()){showNotice('Takviyeyi kendi bölgene koymalısın.');render();return;}selection=[id];
+  if(t.owner!==me()){if(!devInspect)showNotice('Takviyeyi kendi bölgene koymalısın.');render();return;}selection=[id];
  }else if(!a){
-  if(t.owner!==me()||t.troops<2){showNotice('Önce en az 2 askeri olan kendi bölgeni seç.');render();return;}selection=[id];
+  if(t.owner!==me()||t.troops<2){if(!devInspect)showNotice('Önce en az 2 askeri olan kendi bölgeni seç.');render();return;}selection=[id];
  }else if(a.id===id)selection=[];
  else if(validTarget(id))selection=[a.id,id];
  else if(t.owner===me()&&t.troops>=2)selection=[id];
- else{showNotice(room.phase==='attack'?'Saldırı için komşu düşman bölgesi seç.':'Kendi toprakların üzerinden bağlı hedef seç.');render();return;}
+ else{if(!devInspect)showNotice(room.phase==='attack'?'Saldırı için komşu düşman bölgesi seç.':'Kendi toprakların üzerinden bağlı hedef seç.');render();return;}
  $('count').value=String(maxAmount()||1);render();
 }
 function maxAmount(){
@@ -145,6 +167,8 @@ function renderLobbyMaps(){
   b.onclick=()=>send('set-map',{mapId:map.id});box.append(b);
  }
  $('mapTitle').textContent=mapDef().subtitle;
+ const summary=$('openingSummary'),plan=room.startBalance;summary.hidden=!plan;summary.replaceChildren();
+ if(plan){summary.append(elem('strong','','Eşit başlangıç · her oyuncu'),elem('div','opening-stats',plan.perPlayer+' bölge · '+plan.troops+' asker · ilk sıra +'+plan.opening+' takviye'),elem('p','hint',plan.neutral+' tarafsız bölge (her biri '+plan.neutralTroops+' asker). İlk oyuncu kurayla seçilir. Ekonomi ikinci sıradan itibaren topraklarına göre hesaplanır.'));}
 }
 function renderPlayers(id,lobby=false,source=room){
  const box=$(id);box.replaceChildren();
@@ -164,6 +188,7 @@ function renderPlayers(id,lobby=false,source=room){
   if(lobby&&source.hostId===me()&&!p.isAI&&!p.connected){const kick=elem('button','secondary kick','Çıkar');kick.disabled=busy||!online;kick.onclick=()=>send('kick-offline',{playerId:p.id});row.append(kick);}
   box.append(row);
  }
+ if(!lobby&&source.neutralCount>0){const row=elem('div','player neutral-player');row.style.setProperty('--p','#8996a3');const info=elem('div','p-info');info.append(elem('div','p-name','Tarafsız bölgeler'),elem('div','p-sub',source.neutralCount+' bölge · sıra kullanmaz'));row.append(elem('span','dot'),info);box.append(row);}
 }
 function buildMap(){
  const map=mapDef(),svg=svgEl('svg',{viewBox:map.viewBox,role:'group','aria-label':map.name+' oyun haritası'});
@@ -203,10 +228,10 @@ function renderBoard(){
  const compact=true;
  const placed=[];
  for(const t of source.territories){
-  const n=nodes[t.id],p=owner(t.owner,source),c=p?.color||'#65798a',z=map.zones.find(x=>x.id===t.zone),events=[];
+  const n=nodes[t.id],p=owner(t.owner,source),c=p?.color||'#8b98a7',z=map.zones.find(x=>x.id===t.zone),events=[];
   if(a){if(a.from===t.id&&stage==='before')events.push('event-source');if(a.to===t.id&&stage==='before')events.push(a.kind==='attack'?'event-target':'event-source');
    if(a.to===t.id&&stage==='result')events.push(a.captured?'event-capture':a.kind==='attack'?'event-target':'event-gain');if(a.from===t.id&&stage==='result'&&['move','occupy'].includes(a.kind))events.push('event-source');}
-  const classes=[t.owner===me()?'own':'',selection.includes(t.id)?'selected':'',mine()&&validTarget(t.id)?'targetable':'',...events].filter(Boolean).join(' ');
+  const classes=[t.owner===me()?'own':'',t.owner===null?'neutral':'',selection.includes(t.id)?'selected':'',mine()&&validTarget(t.id)?'targetable':'',...events].filter(Boolean).join(' ');
   n.shape.setAttribute('class','geo-territory '+classes);n.label.setAttribute('class','map-label '+classes);
   for(const node of [n.shape,n.label]){node.style.setProperty('--color',c);node.style.setProperty('--fill',blendHex(c));node.style.setProperty('--resource',RES[t.resource].color);node.style.setProperty('--zone',z.color);}
   n.label.classList.toggle('compact-label',compact);
@@ -214,7 +239,7 @@ function renderBoard(){
   const overlap=!zf&&!important&&placed.some(([x,y])=>Math.abs(x-lx)<spacing&&Math.abs(y-ly)<spacing);
   n.label.style.display=(!nearby.has(t.id)&&!important)||overlap?'none':'';if(!overlap)placed.push([lx,ly]);
   const w=compact?(zf?(t.troops>99?27:21):(t.troops>99?44:32)):n.w,h=compact?(zf?19:28):n.h;n.rect.setAttribute('x',-w/2);n.rect.setAttribute('y',-h/2);n.rect.setAttribute('width',w);n.rect.setAttribute('height',h);n.num.setAttribute('x',compact?0:-9);n.num.setAttribute('y',compact?(zf?5:8):14);
-  n.num.textContent=t.troops;n.title.textContent=t.name+' · '+(p?.name||'—')+' · '+t.troops+' asker · '+RES[t.resource].name+' · '+z.name;
+  n.num.textContent=t.troops;n.title.textContent=t.name+' · '+(p?.name||'Tarafsız')+' · '+t.troops+' asker · '+RES[t.resource].name+' · '+z.name;
   n.shape.setAttribute('aria-label',n.title.textContent);n.shape.setAttribute('aria-pressed',String(selection.includes(t.id)));
  }
  const arrowKey=a?.id+':'+stage;
@@ -226,7 +251,7 @@ function renderBoard(){
   }
   if(a&&stage==='result'){
    const float=(id,text,loss=false)=>{if(id===undefined||!text)return;const [x,y]=map.territories[id].label;floatLayer.append(svgEl('text',{x,y:y-20,'text-anchor':'middle',class:'float-count'+(loss?' loss':'')},text));};
-   if(a.kind==='reinforce')float(a.to,'+'+a.count);
+   if(a.kind==='reinforce'||(a.kind==='dev'&&a.to!==undefined))float(a.to,'+'+a.count);
    if(['move','occupy'].includes(a.kind)&&a.count){float(a.from,'−'+a.count,true);float(a.to,'+'+a.count);}
    if(a.kind==='attack'){if(a.attackerLost)float(a.from,'−'+a.attackerLost,true);if(a.captured)float(a.to,'+'+a.moved);else if(a.defenderLost)float(a.to,'−'+a.defenderLost,true);}
   }
@@ -239,7 +264,7 @@ function renderInspect(){
  if(!t){box.append(elem('span','hint','Bir bölgenin ayrıntılarını görmek için haritada bölgeye tıkla.'));return;}
  const p=owner(t.owner,source),z=mapDef().zones.find(x=>x.id===t.zone);
  const dot=elem('span','dot');dot.style.setProperty('--p',p?.color||'#78899b');
- box.append(dot,elem('b','',t.name),elem('span','detail',(p?.name||'—')+' · '+t.troops+' asker'),resourcePill(RES[t.resource]),elem('span','detail',z.name+' · tamamı +'+z.bonus+' asker'));const def=mapDef().territories[t.id];box.append(elem('p','resource-reason',def.resourceReason||''));if(def.districts?.length){const d=elem('details','district-details');d.append(elem('summary','',def.districts.length+' yerel idari birim'),elem('p','',def.districts.join(' · ')));box.append(d);}const zoom=elem('button','secondary compact','Kuşağa yakınlaş');zoom.onclick=()=>{zoneFocus=z.id;setZoom(1);render();};box.append(zoom);
+ box.append(dot,elem('b','',t.name),elem('span','detail',(p?.name||'Tarafsız')+' · '+t.troops+' asker'),resourcePill(RES[t.resource]),elem('span','detail',z.name+' · tamamı +'+z.bonus+' asker'));const def=mapDef().territories[t.id];box.append(elem('p','resource-reason',def.resourceReason||''));if(def.districts?.length){const d=elem('details','district-details');d.append(elem('summary','',def.districts.length+' yerel idari birim'),elem('p','',def.districts.join(' · ')));box.append(d);}const zoom=elem('button','secondary compact','Kuşağa yakınlaş');zoom.onclick=()=>{zoneFocus=z.id;setZoom(1);render();};box.append(zoom);
 }
 function renderZones(source){
  const box=$('zones'),scroll=box.scrollTop;box.replaceChildren();const p=owner(me(),source);
@@ -262,7 +287,7 @@ function renderAction(){
  $('instructions').textContent=room.status==='finished'?'Kazanan belli oldu.':lock?'Hamlenin animasyonu gösteriliyor.':!turn?'Diğer oyuncunun hamlesi bekleniyor.':phase==='reinforce'?'Kendi bölgeni seç ve kalan '+room.remaining+' askeri yerleştir.':phase==='attack'?'Kendi bölgeni, ardından komşu düşmanı seç. Seri saldırı ile savaşı çöz veya tek zar turu seç.':room.moved?'Taşıma hakkını kullandın. Turu bitirebilirsin.':'Kendi bölgelerinden bağlı bir hedef seç.';
  $('selectionBox').hidden=phase==='finished';$('source').textContent=a?a.name+' · '+a.troops+' asker':'Seçilmedi';$('target').textContent=b?b.name+' · '+b.troops+' asker':'Seçilmedi';
  $('sourceResource').textContent=a?RES[a.resource].name+' · '+mapDef().zones.find(z=>z.id===a.zone).name:'';
- $('targetResource').textContent=b?RES[b.resource].name+' · '+mapDef().zones.find(z=>z.id===b.zone).name:'';
+ $('targetResource').textContent=b?(b.owner===null?'Tarafsız · ':'')+RES[b.resource].name+' · '+mapDef().zones.find(z=>z.id===b.zone).name:'';
  $('targetRow').hidden=phase==='reinforce'||phase==='finished';$('countRow').hidden=phase==='finished'||quick;$('countLabel').textContent=phase==='attack'?'Saldırı zarı (1–3)':'Asker sayısı';
  limit=Math.max(0,maxAmount());$('count').max=String(Math.max(1,limit));if(amount()>limit&&limit>0)$('count').value=String(limit);
  $('limit').textContent=limit?('En fazla '+limit+(phase==='attack'?' zar. Kaynakta en az 1 asker kalır.':' asker.')):'Önce geçerli bölge seç.';
@@ -295,7 +320,8 @@ function renderActivity(){
  if(!a){box.append(elem('div','activity-title','Maç başladı'));return;}
  box.style.setProperty('--actor',a.actorColor);const top=elem('div','activity-top'),actor=elem('span','actor-chip');actor.append(elem('i'),document.createTextNode(a.actorName+(a.isBot?' · Bot':'')));top.append(actor);
  const title=elem('span','activity-title');top.append(title);box.append(top);const name=id=>terr(id)?.name||'—';
- if(a.kind==='turn'){title.textContent='Sıra değişti · '+phaseNames[a.nextPhase];box.append(elem('div','activity-text',`+${a.income.total} takviye: temel ${a.income.base} + kaynak ${a.income.resourceBonus} + kuşak ${a.income.zoneBonus}`));}
+ if(a.kind==='dev'){title.textContent='Geliştirici komutu';box.append(elem('div','bonus-banner',a.message));}
+ else if(a.kind==='turn'){title.textContent=(a.income.opening?'Eşit açılış · ':'Sıra değişti · ')+phaseNames[a.nextPhase];box.append(elem('div','activity-text',`+${a.income.total} takviye: temel ${a.income.base} + kaynak ${a.income.resourceBonus} + kuşak ${a.income.zoneBonus}`));}
  else if(a.kind==='reinforce'){title.textContent=(stage==='before'?'Asker yerleştiriyor':'Takviye tamamlandı')+' · '+name(a.to);box.append(elem('div','activity-text',`+${a.count} asker`+(stage==='result'?` · ${a.before} → ${a.after} asker · kalan ${a.remaining}`:'')));if(stage==='result'&&a.nextPhase==='attack')box.append(elem('div','bonus-banner','Saldırı aşaması başladı.'));}
  else if(a.kind==='move'||a.kind==='occupy'){title.textContent=(stage==='before'?'Asker taşıyor':'Asker taşıdı')+' · '+name(a.from)+' → '+name(a.to);box.append(elem('div','activity-text',a.count===0?'Fetih yerleşimi onaylandı.':a.count+' asker'+(stage==='result'?' hedefe ulaştı.':' yolda…')));}
  else if(a.kind==='phase'){title.textContent=phaseNames[a.nextPhase]+' aşamasına geçti';box.append(elem('div','activity-text','İstersen bir kez asker taşı veya turu bitir.'));}
@@ -314,20 +340,20 @@ function renderActivity(){
 function render(){
  $('landing').hidden=!!room;$('room').hidden=!room;$('create').disabled=!online||busy||!!session;$('join').disabled=!online||busy||!!session;renderLanding();
  if(!room)return;
- $('roomCode').textContent=room.code;$('leave').disabled=!online||busy;$('lobby').hidden=room.status!=='lobby';$('play').hidden=room.status==='lobby';
+ renderDev();$('roomCode').textContent=room.code;$('leave').disabled=!online||busy;$('lobby').hidden=room.status!=='lobby';$('play').hidden=room.status==='lobby';
  if(room.status==='lobby'){
   renderLobbyMaps();renderPlayers('lobbyPlayers',true);
   const humans=room.players.filter(p=>!p.isAI),bots=room.players.length-humans.length,host=room.hostId===me();
   $('capacity').textContent=room.players.length+'/10 oyuncu';$('hostSettings').hidden=!host;$('waiting').hidden=host;
   $('botCount').replaceChildren();for(let i=0;i<=10-humans.length;i++)$('botCount').add(new Option(String(i),String(i),false,i===bots));
-  $('animationPace').value=room.pace;$('animationPace').disabled=!online||busy;$('battleRuleHint').textContent=COMBAT.MODES[room.mode].description;$('difficulty').value=room.botDifficulty;$('difficultyHint').textContent={easy:'Daha az saldırır, fırsatları bazen kaçırır.',medium:'Avantajlı saldırıları değerlendirir, kaynaklara önem verir.',hard:'Kuşakları tamamlamaya, bonusları bozmaya ve güçlü cephe kurmaya odaklanır.'}[room.botDifficulty];
+  $('devMode').checked=!!room.devMode;$('devMode').disabled=!online||busy||!host;$('animationPace').value=room.pace;$('animationPace').disabled=!online||busy;$('battleRuleHint').textContent=COMBAT.MODES[room.mode].description;$('difficulty').value=room.botDifficulty;$('difficultyHint').textContent={easy:'Daha az saldırır, fırsatları bazen kaçırır.',medium:'Avantajlı saldırıları değerlendirir, kaynaklara önem verir.',hard:'Kuşakları tamamlamaya, bonusları bozmaya ve güçlü cephe kurmaya odaklanır.'}[room.botDifficulty];
   $('difficulty').disabled=$('botCount').disabled=!online||busy;$('start').disabled=!online||busy||room.players.length<2||humans.some(p=>!p.connected);
   $('lobbyInfo').textContent=room.players.length<2?'Başlamak için bir arkadaş veya bot ekle.':humans.some(p=>!p.connected)?'Çevrim dışı oyuncunun dönmesini bekle veya çıkar.':'Maç başlamaya hazır.';$('lobbyInfo').textContent+=' '+COMBAT.MODES[room.mode].name+' · '+(room.pace==='detailed'?'Ayrıntılı animasyon':'Normal animasyon')+'.';return;
  }
  const source=presented(),p=source.players[source.turn],inc=source.income||{base:0,resourceBonus:0,zoneBonus:0,total:0};
- $('round').textContent='TUR '+source.round;$('turnDot').style.background=p?.color||'#7abaff';$('turnName').textContent=source.status==='finished'?'Oyun tamamlandı':p.name+(p.id===me()?' (Sen)':'');$('turnHint').textContent=source.status==='finished'?'':locked()?'Hamle gösteriliyor…':mine()?'Sıra sende':p.isAI||!p.connected?'Yapay zekâ oynuyor…':'Oyuncunun hamlesi bekleniyor.';
+ $('round').textContent='TUR '+source.round;$('turnDot').style.background=p?.color||'#7abaff';$('turnName').textContent=source.status==='finished'?'Oyun tamamlandı':p.name+(p.id===me()?' (Sen)':'');$('turnHint').textContent=source.status==='finished'?'':locked()?'Hamle gösteriliyor…':mine()?'Sıra sende':p.isAI||!p.connected?(room.botsPaused?'Botlar duraklatıldı.':'Yapay zekâ oynuyor…'):'Oyuncunun hamlesi bekleniyor.';
  const phases=['reinforce','attack','fortify'],index=phases.indexOf(source.phase);phases.forEach((phase,i)=>{const e=$('phase'+(i+1));e.classList.toggle('active',source.phase===phase);e.classList.toggle('passed',index>i);});
- $('incomeTotal').textContent='+'+inc.total;$('baseIncome').textContent='+'+inc.base;$('resourceIncome').textContent='+'+inc.resourceBonus;$('zoneIncome').textContent='+'+inc.zoneBonus;$('remainingIncome').textContent=source.remaining;
+ $('incomeBasis').textContent=inc.opening?'EŞİT AÇILIŞ TAKVİYESİ':'BU TURUN TAKVİYESİ';$('resourceIncomeLabel').textContent=inc.opening?'Açılış bonusu':'Kaynak çeşitliliği';$('devIncomePart').hidden=!inc.devBonus;$('devIncome').textContent='+'+(inc.devBonus||0);$('incomeTotal').textContent='+'+inc.total;$('baseIncome').textContent='+'+inc.base;$('resourceIncome').textContent='+'+inc.resourceBonus;$('zoneIncome').textContent='+'+inc.zoneBonus;$('remainingIncome').textContent=source.remaining;
  $('winner').hidden=source.status!=='finished';$('winnerName').textContent=room.winner?(owner(room.winner)?.name||'Oyuncu')+' kazandı!':'';$('returnLobby').hidden=room.hostId!==me();$('returnLobby').disabled=!online||busy||locked();
  $('playerCount').textContent=source.players.filter(x=>x.territoryCount>0).length+'/'+source.players.length;renderPlayers('gamePlayers',false,source);renderBoard();renderZones(source);renderAction();renderActivity();
  $('log').replaceChildren(...source.log.slice().reverse().map(line=>elem('div','',line)));
