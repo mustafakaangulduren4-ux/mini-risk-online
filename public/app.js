@@ -87,7 +87,7 @@ function difficulty(){
  return `<div class="levelBox"><label for="difficulty">Bot zorluğu</label><select id="difficulty" onchange="preferredLevel=+this.value;$('levelInfo').textContent=levelInfo[preferredLevel]">${levels.map((name,i)=>'<option value="'+i+'" '+(preferredLevel===i?'selected':'')+'>'+name+'</option>').join('')}</select><div id="levelInfo" class="muted">${levelInfo[preferredLevel]}</div></div>`
 }
 function home(){
- panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.14</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
+ panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.15</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  ${difficulty()}<div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -415,7 +415,7 @@ function action(){
  ${ready?`<div class="row"><span>Asker sayısı</span><b id="num">${max}</b></div><input id="qty" type="range" min="1" max="${max}" value="${max}" oninput="$('num').textContent=this.value">
  ${f===1?'<select id="mode"><option value="0">Otomatik savaş</option><option value="3">Tek atış · en çok 3 zar</option><option value="2">Tek atış · en çok 2 zar</option><option value="1">Tek atış · 1 zar</option></select>':''}
  <button class="wide gold" style="margin-top:10px" onclick="act('${['add','hit','move'][f]}')">${['Yerleştir','Saldır','Gönder'][f]}</button>`:'<p>'+(!f&&!max?'Tüm askerler yerleşti.':h)+'</p>'}</div>
- <button class="wide ${!s.pool&&!ready?'gold':''}" ${s.pool?'disabled':''} onclick="act('next')">${['Saldırıya geç','Sevkiyata geç','Turu bitir'][f]}　→</button>`
+ ${!f?'<p class="muted">Son takviyeyi yerleştirince saldırı aşaması başlar.</p>':`<button class="wide ${!ready?'gold':''}" onclick="act('next')">${f===1?'Sevkiyata geç':'Turu bitir'}　→</button>`}`
 }
 let removing=false
 function setOperation(del){

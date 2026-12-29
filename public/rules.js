@@ -74,7 +74,10 @@ function play(s,m){
  s.cards[p]=s.cards[p].filter(c=>c.k!==a||remaining--<=0)
  s.pool+=rewards[a];note('3 '+kinds[a]+' kartı +'+rewards[a])
  }else if(valid(a)&&amt){
- if(op==='add'&&!f&&n<=s.pool){s.pool-=n;t[a]+=n}
+ if(op==='add'&&!f&&n<=s.pool){
+  s.pool-=n;t[a]+=n
+  if(s.pool===0)s.phase=1
+ }
  else if(op==='move'&&f===2&&valid(b)&&n<t[a]&&connected(s,a).includes(b)){
  s.moved=true;t[a]-=n;t[b]+=n;note(M[a].name+' → '+M[b].name+' +'+n)
  }else if(op==='hit'&&f===1&&M[a].n.includes(b)&&!valid(b)&&n<t[a]){

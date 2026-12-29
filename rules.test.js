@@ -94,7 +94,8 @@ test('60 saniye üç aşamaya ortaktır ve erken tur bitirme korunur',()=>{
  assert(d-Date.now()>59000)
  assert(play(s,{op:'add',a:s.o.indexOf(0),n:s.pool}))
  for(let i=1;i<=2;i++){
- assert(play(s,{op:'next'}));assert.equal(s.phase,i)
+ if(i===2)assert(play(s,{op:'next'}))
+ assert.equal(s.phase,i)
  assert.equal(s.deadline,d);assert(!expireTurn(s,d-1))
  }
  assert(play(s,{op:'next'}));assert.equal(s.turn,1);assert.equal(s.phase,0)
@@ -151,4 +152,15 @@ test('Zor bot bonus sınırını güçlendirir ve saldırırken yedek bırakır'
  const q=scenario(2,[0,1,2,5]);q.t[2]=10;q.t[5]=2;q.t[3]=1
  q.o[5]=1;q.t[5]=7
  assert(bot(q));assert.equal(q.event.op,'hit');assert(q.t[2]>=3)
+})
+test('4 + 4 takviye yalnızca son yerleştirmede saldırı aşamasını başlatır',()=>{
+ const s=init([{},{}]),a=s.o.indexOf(0),b=s.o.lastIndexOf(0),t=s.t.slice(),deadline=s.deadline
+ s.pool=8
+ assert(play(s,{op:'add',a,n:4}))
+ assert.equal(s.phase,0);assert.equal(s.pool,4)
+ assert(!play(s,{op:'next'}));assert(!play(s,{op:'add',a:b,n:5}))
+ assert(play(s,{op:'add',a:b,n:4}))
+ assert.equal(s.phase,1);assert.equal(s.pool,0);assert.equal(s.turn,0)
+ assert.equal(s.attacks,0);assert.equal(s.deadline,deadline)
+ t[a]+=4;t[b]+=4;assert.deepEqual(s.t,t)
 })

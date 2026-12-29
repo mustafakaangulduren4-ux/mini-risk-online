@@ -1,8 +1,8 @@
-# Ren Seferi 0.14
+# Ren Seferi 0.15
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.14.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.15.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -18,7 +18,7 @@ Tek sunucu işlemi kullan. Maçlar bellekte tutulur. Yeniden başlatma veya üç
 
 Renkler oyuncuları, çift çizgiler ana bölgeleri gösterir. Bir şehrin üstüne gelerek adını gör. Bölgeler listesindeki bir satıra tıklayarak o bölgeyi vurgula. Fare tekerleğiyle büyüt, sürükleyerek kaydır. Kesikli deniz geçidi iki kıyıyı bağlar.
 
-Şehirler karışık dağıtılır. Herkes eşit sayıda askerle başlar. Takviyeyi bölerek yerleştirebilirsin. Saldırıda kendi şehrini ve ardından işaretli komşuyu seç. Sürgüyle savaşa katılacak asker sayısını belirle. Aynı hedefe yeniden saldırmak için yeterli asker kaldığında Tekrar saldır seçeneğini kullan. Otomatik savaş seçilen kuvvet veya savunma tükenene dek standart zarları tekrarlar. Son atış ve toplam kayıplar görünür.
+Şehirler karışık dağıtılır. Herkes eşit sayıda askerle başlar. Takviyeyi bölerek yerleştirebilirsin. Son askeri yerleştirdiğinde saldırı aşaması otomatik başlar. Kart setlerini son askeri yerleştirmeden önce kullan. Saldırıda kendi şehrini ve ardından işaretli komşuyu seç. Sürgüyle savaşa katılacak asker sayısını belirle. Aynı hedefe yeniden saldırmak için yeterli asker kaldığında Tekrar saldır seçeneğini kullan. Otomatik savaş seçilen kuvvet veya savunma tükenene dek standart zarları tekrarlar. Son atış ve toplam kayıplar görünür.
 
 Bir oyuncunun takviye, saldırı ve sevkiyat aşamaları toplam 60 saniye sürer. Son 10 saniyede sayaç kırmızıya döner. Süre dolunca kullanılmamış takviye kaybolur, yapılan hamleler ve kazanılan kartlar korunur. Sıra otomatik olarak bir sonraki aktif oyuncuya geçer. Çevrim içi maçlarda süreyi sunucu yönetir. Süre içinde istediğin kadar sevkiyat yapabilirsin. Tüm hamlelerde kaynakta en az bir asker kalır. Kazanmak için haritanın tamamını al.
 
