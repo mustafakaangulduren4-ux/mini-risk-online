@@ -2,14 +2,21 @@ const $=id=>document.getElementById(id),panel=$('panel'),board=$('board'),colors
 let s=null,me=0,a=-1,b=-1,online=false,auth={},version='',busy=false,timer,flash,roster=[],focusG=-1
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const dot=c=>'<i style="background:'+c+'"></i>'
+const terrainURL='terrain.webp',unitsURL='units.webp'
+let tactical=false
 const defs=`<defs>
-<linearGradient id="shine" x2=".25" y2="1"><stop stop-color="#fff" stop-opacity=".29"/><stop offset="1" stop-color="#38200c" stop-opacity=".15"/></linearGradient>
-<pattern id="grain" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="#39271a" opacity=".06"/></pattern>
-<g id="inf" stroke="#19222b" stroke-width="1.7" stroke-linejoin="round"><path fill="#ebe6d4" d="M-6 -15L-7 -2H-2L0 -10 3 -2H8L5 -15Z"/><path d="M-8 -4h6v5h-8zM3 -4h5l3 5H3"/><path fill="currentColor" d="M-6 -28L-10 -22L-7 -18L-7 -12H7L6 -20L10 -21L6 -28Z"/><path d="M-6 -27L5 -15M6 -27L-5 -15" stroke="#fff0c4" stroke-width="2.5"/><circle cy="-32" r="5.4" fill="#ffd098"/><path d="M-6 -34L-7 -43H6L5 -36L9 -34Z" fill="#243344"/><path d="M-6 -38H5" stroke="#eeb951"/><circle cx="-5" cy="-45" r="2.7" fill="#e54e31"/><path d="M7 -10L14 -39" stroke-width="3"/><path d="M14 -39L16 -48" stroke="#fff"/><circle cx="10" cy="-22" r="2.5" fill="#ffc88f"/></g>
-<g id="horse" stroke="#302422" stroke-width="2" stroke-linejoin="round"><path fill="#452a22" d="M-13 -21Q-26 -24 -25 -5L-19 -12Z"/><path fill="#ac6037" d="M-15 -19Q-20 -16 -14 -11L-19 0H-14L-7 -10H6L12 0H17L13 -13L18 -24L24 -21L27 -26L18 -36L16 -32L11 -32L5 -21Z"/><path fill="#613a28" d="M-9 -11L-5 0H-1L-3 -12M9 -10L19 -14L21 -6H24L23 -17L12 -19"/><path fill="currentColor" d="M-11 -21L-9 -13H4L7 -21Z"/><use href="#inf" transform="translate(-2 -12) scale(.81)"/><path d="M6 -30L24 -50" stroke="#fff6df" stroke-width="3"/></g>
-<g id="gun" stroke="#19232a" stroke-width="2"><path fill="#a26937" d="M-25 -3L13 -21L17 -15L-22 0Z"/><path fill="#444c50" d="M-13 -20L21 -32L25 -22L-9 -12Z"/><path d="M-10 -19L21 -29" stroke="#b2b5ac"/><ellipse cx="23" cy="-27" rx="3" ry="6" fill="#111"/><circle cy="-11" r="12" fill="#cb9249" stroke-width="3"/><path d="M-11 -11H11M0 -22V0M-8 -19L8 -3M-8 -3L8 -19"/><circle cy="-11" r="4" fill="currentColor"/></g></defs>`
+<image id="sheet" href="${unitsURL}" width="2172" height="724"/>
+<g id="inf"><svg x="-17" y="-65" width="34" height="66" viewBox="110 0 342 724"><use href="#sheet"/></svg></g>
+<g id="horse"><svg x="-30" y="-66" width="60" height="67" viewBox="598 0 637 724"><use href="#sheet"/></svg></g>
+<g id="gun"><svg x="-35" y="-60" width="70" height="61" viewBox="1366 0 806 724"><use href="#sheet"/></svg></g>
+</defs>`
+function switchMap(btn){
+ tactical=!tactical
+ btn.textContent=tactical?'Arazi':'Siyasi'
+ paint()
+}
 let view=[0,0,1100,910],drag
-function setView(){board.setAttribute('viewBox',view.join(' '))}
+function setView(){board.setAttribute('viewBox',view.join(' '));board.classList.toggle('closeup',view[2]<610)}
 function resetView(){view=[0,0,1100,910];setView()}
 function point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse())}
 function zoomBy(k,q){let [x,y,w,h]=view;q=q||{x:x+w/2,y:y+h/2};k=Math.min(w/210,Math.max(w/1100,k));view=[q.x+(x-q.x)/k,q.y+(y-q.y)/k,w/k,h/k];setView()}
@@ -33,24 +40,35 @@ function paint(){
  let i=d.id,c=s?colors[s.o[i]]:regions[d.g],sel=a===i||b===i,h=T.includes(i),dim=focusG>=0?d.g!==focusG:a>=0&&s.phase&&!sel&&!h
  let pts=d.p.map(([x,y])=>[x,y*.87]).join(' ')
  base+='<polygon points="'+pts+'"/>'
- polys+=`<g opacity="${dim?.51:1}"><polygon data-i="${i}" points="${pts}" fill="${c}" stroke="#433c32" stroke-width="2"/><polygon pointer-events="none" points="${pts}" fill="url(#shine)"/><polygon pointer-events="none" points="${pts}" fill="url(#grain)"/></g>`
+ polys+=`<polygon data-i="${i}" points="${pts}" fill="${dim?'#0d1a21':c}" fill-opacity="${dim?.70:tactical?.87:s?.29:.10}" stroke="#211f19" stroke-width="3"/><polygon pointer-events="none" points="${pts}" fill="none" stroke="${dim?'#444':c}" stroke-width="1.6"/>`
  for(let j=0;j<d.p.length;j++){
  let u=d.p[j],v=d.p[(j+1)%d.p.length]
  if(sides.get(v+"|"+u)!==d.g)edge+='M'+u[0]+' '+u[1]*.87+'L'+v[0]+' '+v[1]*.87
  }
  if(sel||h)figs+=`<polygon points="${pts}" fill="#fff5af" fill-opacity=".15" stroke="${sel?'white':'#ffdf68'}" stroke-width="${sel?5:3}"/>`
- let n=s?s.t[i]:[2,4,7][i%3],unit=n<4?'inf':n<7?'horse':'gun',scale=Math.min(1.15,d.r/32)
+ let n=s?s.t[i]:[2,4,7][i%3],unit=n<4?'inf':n<7?'horse':'gun',scale=Math.max(.5,Math.min(1.13,d.r/36))
  let x=d.x,y=d.y*.87
- figs+=`<g transform="translate(${x} ${y})" opacity="${dim?.55:1}"><g transform="translate(0 3) scale(${scale})"><ellipse rx="22" ry="7" fill="#181919" opacity=".22"/><use href="#${unit}" color="${c}"/></g>${s?`<rect x="-16" y="1" width="32" height="24" rx="9" fill="#14222a" stroke="${c}" stroke-width="2"/><text y="19" font-size="18" font-weight="bold" fill="white">${n}</text>`:''}</g>`
+ figs+=`<g transform="translate(${x} ${y})" opacity="${dim?.48:1}">
+ <g transform="translate(0 6) scale(${scale})">
+ <ellipse rx="22" ry="7" fill="#171309" opacity=".72"/>
+ <ellipse rx="20" ry="5" fill="#373121" stroke="${c}" stroke-width="3"/>
+ <use class="mini" href="#${unit}"/>
+ </g>
+ ${s?`<rect x="-18" y="3" width="36" height="24" rx="8" fill="${c}" stroke="#161b20" stroke-width="2.5"/><text y="21" font-size="18" font-weight="800" fill="#0d1921">${n}</text>`:''}
+ <text class="place" y="${s?39:21}" font-family="Georgia" fill="#ffefd7" stroke="#111918" stroke-width="3" paint-order="stroke" font-size="11">${d.name}</text>
+ </g>`
  }
  board.innerHTML=defs+`<g transform="translate(75 15)" stroke-linejoin="round" text-anchor="middle"><g fill="#e2d4ab" opacity=".65" font-family="Georgia" letter-spacing="5"><text x="130" y="85">KUZEY DENİZİ</text><text x="780" y="37">BALTIK</text><g transform="translate(875 735)"><circle r="54" fill="none" stroke="#ddcb99"/><circle r="45" fill="none" stroke="#ddcb99" stroke-dasharray="2 5"/><text y="-65">K</text>${[0,90,180,270].map(t=>'<path transform="rotate('+t+')" d="M0 -58L11 0H-11Z M0 -43L0 0H7Z" fill-rule="evenodd"/>').join('')}</g></g>
  <path d="M218 144Q237 95 305 63" fill="none" stroke="#fff4ce" stroke-width="4" stroke-dasharray="5 7"/>
- <g pointer-events="none" fill="#654830" stroke="#33291e" stroke-width="6" transform="translate(0 11)">${base}</g><g pointer-events="none" fill="#f0d8a1" stroke="#d4ae70" stroke-width="6" transform="translate(0 5)">${base}</g>${polys}<g pointer-events="none"><path d="${edge}" stroke="#302923" stroke-width="6"/><path d="${edge}" stroke="#ffe1a3" stroke-width="2.6"/>${figs}</g></g>`
+ <g pointer-events="none" fill="#654830" stroke="#33291e" stroke-width="6" transform="translate(0 11)">${base}</g><g pointer-events="none" fill="#f0d8a1" stroke="#d4ae70" stroke-width="6" transform="translate(0 5)">${base}</g>
+ <clipPath id="land">${base}</clipPath>
+ <image href="${terrainURL}" pointer-events="none" x="7" y="14" width="939" height="847" preserveAspectRatio="none" clip-path="url(#land)"/>
+ ${polys}<g pointer-events="none"><path d="${edge}" stroke="#302923" stroke-width="5"/><path d="${edge}" stroke="#ffe1a3" stroke-width="1.9"/>${figs}</g></g>`
 }
 
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(flash);flash=setTimeout(()=>$('toast').hidden=true,3400)}
 function home(){
- panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 01</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Ordunu kur ve Almanya’yı tek sancakta birleştir.</p></div>
+ panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.3</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Ordunu kur ve Almanya’yı tek sancakta birleştir.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  <div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -109,7 +127,7 @@ function present(){
  awardTimer=setTimeout(()=>{
  let prize=$('prize')
  prize.innerHTML=`<small>✦　KART KAZANDIN　✦</small><h2>${M[j].name}</h2>
- <svg viewBox="-40 -68 80 80" style="width:150px;height:150px"><circle cy="-28" r="39" fill="#ead099"/><use href="#${['inf','horse','gun'][k]}" color="${colors[me]}"/></svg>
+ <svg viewBox="-42 -74 84 86" style="width:150px;height:150px"><circle cy="-28" r="39" fill="#ead099"/><use href="#${['inf','horse','gun'][k]}" color="${colors[me]}"/></svg>
  <h2>${kinds[k]}</h2><b>${num} / 3 · +${rewards[k]} asker</b><p>${num>=3?'Set hazır! Takviyede kullan.':'Set için '+(3-num)+' kart kaldı.'}</p><button class="gold wide" onclick="this.closest('dialog').close()">Devam et</button>`
  if(!prize.open)prize.showModal()
  cue('card')
@@ -153,7 +171,7 @@ function action(){
  let f=s.phase,max=f?(a<0?0:s.t[a]-1):s.pool
  let h=!f?'Takviye için kendi şehrini seç.':a<0?'En az 2 askerin olan bir şehir seç.':!max?'Bu şehirde bir asker kalmalı.':!targets().length?'Uygun hedef yok. Başka bir şehir seç.':f===1?'Komşu düşman şehrini seç.':'Bağlantılı bir şehrine gönder. İstediğin kadar tekrarla.'
  let ready=a>=0&&max>0&&(!f||b>=0)
- return `<div class="action">${f===0?'<b class="pill">'+s.pool+' asker kaldı</b>':''}
+ return `<div class="action">${a>=0?`<div class="unitDetail"><svg viewBox="-42 -72 84 84"><use href="#${s.t[a]<4?'inf':s.t[a]<7?'horse':'gun'}"/></svg><div><small>${R[M[a].g].name} +${R[M[a].g].bonus}</small><br>${s.t[a]} asker · ${kinds[s.t[a]<4?0:s.t[a]<7?1:2]}</div></div>`:''}${f===0?'<b class="pill">'+s.pool+' asker kaldı</b>':''}
  ${a>=0?'<h2 style="font-size:20px">'+M[a].name+(b>=0?' → '+M[b].name:'')+'</h2>':''}
  ${ready?`<div class="row"><span>Asker sayısı</span><b id="num">${max}</b></div><input id="qty" type="range" min="1" max="${max}" value="${max}" oninput="$('num').textContent=this.value">
  ${f===1?'<select id="mode"><option value="0">Otomatik savaş</option><option value="3">Tek atış · en çok 3 zar</option><option value="2">Tek atış · en çok 2 zar</option><option value="1">Tek atış · 1 zar</option></select>':''}

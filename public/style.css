@@ -8,3 +8,13 @@ h1{font-size:46px;margin:10px 0}h2{margin:9px 0;font-size:27px}p{line-height:1.5
 @keyframes reveal{0%{transform:perspective(600px) rotateY(88deg) translateY(100px) scale(.45);opacity:0}70%{transform:perspective(600px) rotateY(-10deg) scale(1.06)}100%{transform:none;opacity:1}}
 @media(max-width:490px){header button{font-size:12px;padding:6px}strong{font-size:12px}}
 @media(max-width:420px){header strong{font-size:0}header strong:before{content:"♜";font-size:22px}header{padding:0 6px}}
+
+.mini{filter:drop-shadow(1px 2px 1.6px #0b0d11) drop-shadow(-.5px -.5px .8px #ffdfb5)}
+.place{display:none}.closeup .place{display:block}
+.unitDetail{display:flex;gap:14px;align-items:center;margin-bottom:10px;background:radial-gradient(circle at 18% 50%,#92754e88,transparent 43%);border-bottom:1px solid #ffd48333}
+.unitDetail svg{width:84px;height:94px;filter:drop-shadow(3px 4px 3px #000a)}
+.zoom button:first-child{font-size:14px}
+#sea{background:radial-gradient(ellipse at 40% 40%,#326164,#133843 62%,#071f2b)}
+.row button{flex-shrink:0}
+#panel .row select{flex:1}
+#panel .row input:not([type=range]){flex:1}

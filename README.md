@@ -1,8 +1,8 @@
-# Ren Seferi 0.2
+# Ren Seferi 0.3
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.2.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.3.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -28,4 +28,4 @@ Her şehir fethinde %20 olasılıkla bir kart kazanırsın. Üç tür eşit olas
 
 Ses menüsünde müzik ve efektleri ayrı ayarlayabilirsin. Müzik ilk etkileşimle başlar. Ayarlar tarayıcıda saklanır. Saldırıdan sonra botlar 3,4 saniye, diğer hamlelerden sonra yaklaşık 2 saniye bekler.
 
-Görseldeki sınırlar elle çizildi. Şehir adları yaklaşık konumları temsil eder. Figürler iki boyutlu minyatürlerdir. Haritayı public/map.js, kuralları public/rules.js, arayüzü public/app.js ve public/style.css üzerinden değiştirebilirsin.
+Görseldeki sınırlar elle çizildi. Şehir adları yaklaşık konumları temsil eder. Arazi, gerçek coğrafyayı temsilen çizilmiştir. Figürler iki boyutlu, gölgeli minyatürlerdir. Yakınlaştırınca şehir isimleri görünür. Sağ alttan Siyasi ve Arazi görünümleri arasında geçiş yapabilirsin. Haritayı public/map.js, kuralları public/rules.js, arayüzü public/app.js ve public/style.css üzerinden değiştirebilirsin.

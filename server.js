@@ -1,6 +1,7 @@
 const http=require('node:http'),fs=require('node:fs'),{randomUUID,randomBytes}=require('node:crypto'),{init,play,bot}=require('./public/rules')
 const rooms=new Map(),assets={'/':'text/html','/style.css':'text/css','/map.js':'text/javascript','/rules.js':'text/javascript','/app.js':'text/javascript'}
 assets["/audio.js"]="text/javascript";for(const id of ["march","dice","move","gun","card"])assets["/"+id+".mp3"]="audio/mpeg"
+assets['/terrain.webp']=assets['/units.webp']='image/webp'
 function api(m){
  let {op,code,key}=m,r=rooms.get(code),name=String(m.name||'Komutan').trim().slice(0,16)||'Komutan'
  if(op==='create'){
@@ -40,7 +41,7 @@ setInterval(()=>{for(let [id,r] of rooms){
 const server=http.createServer(async(req,res)=>{
  let url=req.url.split('?')[0]
  if(req.method==='GET'&&Object.hasOwn(assets,url)){
- res.writeHead(200,{'Content-Type':assets[url]+'; charset=utf-8','Cache-Control':'no-store'})
+ res.writeHead(200,{'Content-Type':assets[url]+'; charset=utf-8','Cache-Control':url.endsWith('.webp')?'private,max-age=3600':'no-store'})
  return res.end(fs.readFileSync(__dirname+'/public'+(url==='/'?'/index.html':url)))
  }
  if(url!=='/api'||req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')){res.writeHead(404);return res.end()}
