@@ -1,8 +1,8 @@
-# Ren Seferi 0.15
+# Ren Seferi 0.18
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.15.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.18.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 

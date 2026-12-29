@@ -16,16 +16,38 @@ const defs=`<defs>
 <radialGradient id="shadow"><stop stop-color="#091516" stop-opacity=".52"/><stop offset="1" stop-color="#091516" stop-opacity="0"/></radialGradient>
 
 <image id="sheet" href="${unitsURL}" width="2172" height="724"/>
-<clipPath id="coat"><path d="M51 296V42H141L144 150L137 175L149 227L183 281L183 300Z"/></clipPath>
-<clipPath id="mount"><path d="M249 300V128L342 115L350 94L359 78L360 40L374 12H504V300Z"/></clipPath>
-<g id="footBody"><g transform="scale(.224) translate(-115 -291)" clip-path="url(#coat)"><use href="#sheet" transform="scale(.41436464)"/></g></g>
-<g id="riderBody"><g transform="scale(.222) translate(-374 -291)" clip-path="url(#mount)"><use href="#sheet" transform="scale(.41436464)"/></g></g>
-<!-- Retain the painted hilt, fingers and blade as a single wrist joint. -->
-<clipPath id="sabreOutline"><path d="M725 172V0H966V31L843 81L817 106L805 111L807 119Q799 137 778 136L775 128L766 128L760 172Z"/></clipPath>
-<g id="sabreHand"><g transform="scale(.093) translate(-786 -104)" clip-path="url(#sabreOutline)"><use href="#sheet"/></g></g>
-<clipPath id="sleeveEnd"><path d="M-21 -71H22V2H-21V-19H-6.8V-24.4L-11 -24.6H-21Z"/></clipPath>
-<g id="inf"><use href="#footBody" clip-path="url(#sleeveEnd)"/><use href="#sabreHand" transform="translate(-8.7 -22.9) rotate(36) scale(1.16) matrix(0 -1 -1 0 0 0)"/></g>
-<g id="horse"><svg x="-30" y="-66" width="60" height="67" viewBox="598 0 637 724"><use href="#sheet"/></svg></g>
+<!-- Sprite-space joints. The hand, guard, grip and blade never move relative to the cuff. -->
+<clipPath id="coat"><path d="M120 718V540L204 474L202 419L218 365L235 325L222 295L181 294L177 270L145 255V32H337L339 244L348 281L341 310L341 377L334 458L362 570L449 680V718Z"/></clipPath>
+<clipPath id="mount"><path d="M598 724V300L853 285L842 236L850 202L837 172L866 166L866 99L904 43H1235V724Z"/></clipPath>
+<clipPath id="grip"><path d="M724 175V0H970V18L899 42L844 91L815 112L831 161L840 171Q838 201 810 197L787 165L777 131L767 130L758 173Z"/></clipPath>
+<clipPath id="sleeve"><path d="M174 349Q189 293 221 256Q241 243 255 268L255 293L213 369Q185 379 174 349Z"/></clipPath>
+<clipPath id="riderArm"><path d="M725 166V0H970V18L899 42L840 98L817 111L843 172L859 168Q887 180 888 198L869 225L846 226L823 208L788 161L777 131L768 128L760 171Z"/></clipPath>
+<g id="footBody"><use href="#sheet" clip-path="url(#coat)"/></g>
+<g id="riderBody"><use href="#sheet" clip-path="url(#mount)"/></g>
+<!-- The knuckle ridge follows the hilt. Thumb and fingertips wrap behind it. -->
+<radialGradient id="kidLeather" cx=".43" cy=".27" r=".75">
+<stop stop-color="#f3e3c7"/><stop offset=".32" stop-color="#dfc5a1"/><stop offset=".67" stop-color="#b09271"/><stop offset=".87" stop-color="#79543b"/><stop offset="1" stop-color="#422818"/>
+</radialGradient>
+<linearGradient id="cuffEdge" x1="0" y1="0" x2=".9" y2=".4">
+<stop stop-color="#59301e"/><stop offset=".5" stop-color="#b79676"/><stop offset=".95" stop-color="#ffeace"/>
+</linearGradient>
+<g id="closedGrip" transform="translate(740 55) scale(.16666667)" stroke-linejoin="round" stroke-linecap="round">
+<path fill="url(#kidLeather)" stroke="#492c1b" stroke-width="5" d="M235 408Q247 383 229 355L189 324Q165 305 176 284Q182 270 196 266Q192 245 222 233Q225 207 257 202Q267 174 291 175Q309 173 319 193L331 212Q381 224 391 270Q397 294 377 329Q369 347 380 368Q326 428 235 425Z"/>
+<path fill="#68462d" opacity=".53" d="M178 285Q184 313 242 340L281 385Q294 396 320 389L253 418Q249 367 209 343Q168 314 178 285"/>
+<path fill="#fff5df" opacity=".42" d="M262 206Q274 171 301 185L320 211L362 249Q332 227 307 221L293 207Q276 202 262 206"/>
+<path fill="none" stroke="#ffefd3" stroke-width="9" opacity=".66" d="M181 291Q185 278 199 277M202 256Q210 241 224 242M231 224Q240 210 259 213M274 191Q284 181 297 187"/>
+<path fill="none" stroke="#714f35" stroke-width="6" opacity=".66" d="M196 267Q213 263 229 279M223 233Q240 230 253 246M257 203Q272 202 283 218"/>
+<path fill="none" stroke="#815b3f" stroke-width="5" opacity=".47" d="M235 287Q274 310 302 361M260 256Q299 288 326 344M287 229Q330 265 352 325"/>
+<path fill="none" stroke="#fff3de" stroke-width="6" opacity=".48" d="M230 290Q267 319 286 351M254 259Q289 290 309 330M282 233Q318 268 335 308M367 243Q390 274 376 310"/>
+<path fill="none" stroke="#583321" stroke-width="5" opacity=".68" d="M248 387Q281 400 311 381M330 364L371 337M355 362L370 353"/>
+<path fill="url(#cuffEdge)" stroke="#5e3822" stroke-width="4" d="M231 402Q288 424 377 350L385 368Q316 439 233 427Z"/>
+<path fill="none" stroke="#fff1d9" stroke-width="5" d="M261 412Q317 409 373 363"/>
+</g>
+<g id="swordSleeve"><use href="#sheet" clip-path="url(#grip)"/><use href="#closedGrip"/></g>
+<g id="upperArm"><use href="#sheet" clip-path="url(#sleeve)"/></g>
+<clipPath id="epaulet"><path d="M800 180Q805 148 839 166L859 168Q887 180 888 198L869 225L846 226L823 208Z"/></clipPath><g id="mountedGrip"><use href="#sheet" clip-path="url(#riderArm)"/></g>
+<g id="inf" transform="scale(.0928) translate(-277 -702)"><use href="#footBody"/><use href="#upperArm"/><use href="#swordSleeve" transform="translate(201 350) rotate(111) scale(-1.13 1.13) translate(-820 -179)"/></g>
+<g id="horse" transform="scale(.09254) translate(-916.5 -713)"><use href="#riderBody"/><use href="#mountedGrip"/></g>
 <g id="gun"><svg x="-35" y="-60" width="70" height="61" viewBox="1366 0 806 724"><use href="#sheet"/></svg></g>
 </defs>`
 let view=[0,0,1100,910],drag
@@ -87,7 +109,7 @@ function difficulty(){
  return `<div class="levelBox"><label for="difficulty">Bot zorluğu</label><select id="difficulty" onchange="preferredLevel=+this.value;$('levelInfo').textContent=levelInfo[preferredLevel]">${levels.map((name,i)=>'<option value="'+i+'" '+(preferredLevel===i?'selected':'')+'>'+name+'</option>').join('')}</select><div id="levelInfo" class="muted">${levelInfo[preferredLevel]}</div></div>`
 }
 function home(){
- panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.15</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
+ panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.18</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  ${difficulty()}<div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -262,30 +284,24 @@ function slash(e,duration){
  slash.setAttribute('pointer-events','none')
  const reach=Math.min(Math.abs(dx)*.62,rider?49:42)
  const destX=dx-dir*reach,destY=dy+(rider?19:14)
- const armX=rider?-4:-3,armY=rider?-47:-43
+ const rig=rider
+ ? `<g transform="scale(.09254) translate(-916.5 -713)"><use href="#riderBody"/><g class="arm"><use href="#sheet" clip-path="url(#epaulet)"/><g class="elbow"><use href="#sheet" clip-path="url(#grip)"/></g></g></g>`
+ : `<g transform="scale(.0928) translate(-277 -702)"><use href="#footBody"/><g class="arm"><use href="#upperArm"/><g transform="translate(201 350)"><g class="elbow"><use href="#swordSleeve" transform="scale(-1.13 1.13) translate(-820 -179)"/></g></g></g></g>`
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
  slash.innerHTML=`<g transform="translate(${x} ${y})">
- <path d="M0 0 L${dx} ${dy}" stroke="#fff0bf" stroke-width="3" stroke-dasharray="5 6"/>
+ <path d="M0 0 L${dx} ${dy}" stroke="#ffdf57" stroke-width="1.8" stroke-linecap="round"/>
  <g class="charge">
  <ellipse rx="${rider?35:21}" ry="7" fill="url(#shadow)"/>
  <g transform="scale(${dir} 1)">
- <g class="body"><use href="#${rider?'riderBody':'footBody'}"/>
- <g transform="translate(${armX} ${armY})">
- <g class="arm">
- <path d="M0 0 L8 5 L19 1" stroke="#2a1b18" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M0 0 L8 5 L19 1" stroke="#263953" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
- <path d="M0 -2 L4 0 M15 0 L17 5" stroke="#e6b462" stroke-width="2.5"/>
- <g transform="translate(19 1)"><g class="blade">
- <use href="#sabreHand" transform="rotate(-29) scale(1.17) matrix(0 -1 -1 0 0 0)"/>
- </g></g></g></g></g>
- <path class="trail" d="M-15 -100 Q69 -111 65 -22 Q62 -97 -15 -100" fill="#fff6ca" opacity="0"/>
+ <g class="body">${rig}</g>
+ <path class="trail" d="${rider?'M-2 -82 Q29 -80 28 -39':'M23 -58 Q39 -50 37 -29'}" fill="none" stroke="#ffdf57" stroke-width="1.3" stroke-linecap="round" opacity="0"/>
  </g></g>
  <g transform="translate(${dx} ${dy-25})"><g class="impact" opacity="0">
  ${Array.from({length:7},(_,k)=>`<path transform="rotate(${k*51})" d="M0 -4 L2 -23 L-2 -12Z" fill="#ffefa6"/>`).join('')}
  </g></g></g>`
  board.appendChild(slash)
  const find=c=>slash.querySelector('.'+c)
- const charge=find('charge'),arm=find('arm'),blade=find('blade'),body=find('body'),trail=find('trail'),impact=find('impact')
+ const charge=find('charge'),arm=find('arm'),elbow=find('elbow'),body=find('body'),trail=find('trail'),impact=find('impact')
  const original=board.querySelector('[data-piece="'+e.a+'"]')
  if(original)original.style.opacity='.22'
  const clamp=v=>Math.max(0,Math.min(1,v))
@@ -298,8 +314,12 @@ function slash(e,duration){
   const tx=destX*advance+(e.won?dir*reach*.43:-dir*8)*recover
   charge.setAttribute('transform',`translate(${tx} ${destY*advance-bounce}) scale(${rider?1.25:1.33})`)
   body.setAttribute('transform','rotate('+(-8+14*swing-5*recover)+')')
-  arm.setAttribute('transform','rotate('+(-48-22*advance+94*swing-32*recover)+')')
-  blade.setAttribute('transform','rotate('+(22+76*swing-46*recover)+')')
+  const lift=ease(clamp(t/.4))
+  arm.setAttribute('transform',rider
+   ? 'rotate('+(-12*lift+176*swing-164*recover)+' 859 201)'
+   : 'rotate('+(-54*lift-41*swing+95*recover)+' 234 271)')
+  if(rider)elbow.setAttribute('transform','rotate('+(-75*(swing-recover))+' 820 179)')
+  else elbow.setAttribute('transform','rotate('+(111+22*lift+111*swing-133*recover)+')')
   trail.setAttribute('opacity',reduced?0:Math.max(0,1-Math.abs(t-.64)*6)*.88)
   const hit=clamp((t-.62)/.36)
   impact.setAttribute('transform','scale('+(.4+hit)+')')
@@ -386,7 +406,7 @@ function march(m){
  let u=M[m.a],v=M[m.b],dx=v.x-u.x,dy=(v.y-u.y)*.87
  let svg=document.createElementNS('http://www.w3.org/2000/svg','g')
  svg.setAttribute('pointer-events','none')
- svg.innerHTML=`<g transform="translate(${75+u.x} ${15+u.y*.87})"><path d="M0 0 L${dx} ${dy}" stroke="#342319" stroke-width="9"/><path d="M0 0 L${dx} ${dy}" stroke="#fff6b3" stroke-width="5" stroke-dasharray="7 6"/><g><animateTransform attributeName="transform" type="translate" from="0 0" to="${dx} ${dy}" dur="${m.op==='hit'?'0.44s':'1.5s'}" begin="indefinite" fill="freeze"/><use href="#${m.n<4?'inf':m.n<7?'horse':'gun'}" color="${colors[m.p]}"/></g></g>`
+ svg.innerHTML=`<g transform="translate(${75+u.x} ${15+u.y*.87})"><path d="M0 0 L${dx} ${dy}" stroke="#ffdf57" stroke-width="1.8" stroke-linecap="round"/><g><animateTransform attributeName="transform" type="translate" from="0 0" to="${dx} ${dy}" dur="${m.op==='hit'?'0.44s':'1.5s'}" begin="indefinite" fill="freeze"/><use href="#${m.n<4?'inf':m.n<7?'horse':'gun'}" color="${colors[m.p]}"/></g></g>`
  board.appendChild(svg);svg.querySelector('animateTransform').beginElement();setTimeout(()=>svg.remove(),m.op==='hit'?470:1550)
 }
 function act(op,idx){if(locked||checkTime())return;
