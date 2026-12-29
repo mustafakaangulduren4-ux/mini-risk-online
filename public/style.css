@@ -18,3 +18,15 @@ h1{font-size:46px;margin:10px 0}h2{margin:9px 0;font-size:27px}p{line-height:1.5
 .row button{flex-shrink:0}
 #panel .row select{flex:1}
 #panel .row input:not([type=range]){flex:1}
+#world,#pins,#world canvas{position:absolute;inset:0;touch-action:none;user-select:none}
+#pins{pointer-events:none;overflow:hidden}
+.pin{position:absolute;transform:translate(-50%,0);text-align:center;line-height:1;white-space:nowrap}
+.pin b{display:inline-block;background:var(--team);padding:2px 6px;min-width:24px;font-size:13px;color:#091f24;border-radius:9px;border:1.5px solid #132529;box-shadow:0 2px 3px #0007;pointer-events:auto;cursor:pointer}
+.pin.chosen b{outline:2px solid #fff}
+.pin span{display:none;color:#ffefc2;background:#152223ce;border-radius:4px;padding:2px 5px;margin-top:2px;font:14px Georgia}
+.zoomed .pin span{display:block}
+.camera{position:absolute;top:14px;left:14px;display:flex;gap:6px}
+.camera button{background:#112832de;font-size:16px;padding:7px 11px}
+#orbit button{margin:0 1px}
+@media(max-width:760px){.pin b{font-size:10px;padding:1px 3px;min-width:15px}.camera button{font-size:13px;padding:5px 7px}.camera{top:5px;left:5px}}
+#world{isolation:isolate}

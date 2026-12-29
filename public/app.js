@@ -17,9 +17,9 @@ function switchMap(btn){
 }
 let view=[0,0,1100,910],drag
 function setView(){board.setAttribute('viewBox',view.join(' '));board.classList.toggle('closeup',view[2]<610)}
-function resetView(){view=[0,0,1100,910];setView()}
+function resetView(){if(active3)return world.home3();view=[0,0,1100,910];setView()}
 function point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse())}
-function zoomBy(k,q){let [x,y,w,h]=view;q=q||{x:x+w/2,y:y+h/2};k=Math.min(w/210,Math.max(w/1100,k));view=[q.x+(x-q.x)/k,q.y+(y-q.y)/k,w/k,h/k];setView()}
+function zoomBy(k,q){if(active3)return world.magnify(k);let [x,y,w,h]=view;q=q||{x:x+w/2,y:y+h/2};k=Math.min(w/210,Math.max(w/1100,k));view=[q.x+(x-q.x)/k,q.y+(y-q.y)/k,w/k,h/k];setView()}
 board.onwheel=e=>{e.preventDefault();zoomBy(e.deltaY>0?.85:1.18,point(e))}
 board.onpointerdown=e=>{drag={q:point(e),i:e.target.dataset.i,x:e.clientX,y:e.clientY};board.setPointerCapture(e.pointerId)}
 board.onpointermove=e=>{
@@ -34,7 +34,18 @@ for(let d of M)for(let j=0;j<d.p.length;j++){
  let u=d.p[j],v=d.p[(j+1)%d.p.length]
  sides.set(u+'|'+v,d.g)
 }
+let active3=false,world
+function mode(on){
+ active3=on
+ $('world').hidden=!on;board.style.display=on?'none':'block'
+ $('orbit').hidden=!on;$('viewMode').textContent=on?'2B':'3B'
+ $('tip').textContent=''
+ if(on){board.innerHTML=defs;world.fit()}
+}
+function toggleMode(){mode(!active3);paint()}
 function paint(){
+ if(active3)return world.update()
+
  let T=targets(),polys='',edge='',figs='',base=''
  for(let d of M){
  let i=d.id,c=s?colors[s.o[i]]:regions[d.g],sel=a===i||b===i,h=T.includes(i),dim=focusG>=0?d.g!==focusG:a>=0&&s.phase&&!sel&&!h
@@ -68,7 +79,7 @@ function paint(){
 
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(flash);flash=setTimeout(()=>$('toast').hidden=true,3400)}
 function home(){
- panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.3</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Ordunu kur ve Almanya’yı tek sancakta birleştir.</p></div>
+ panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.4</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Kamerayı sağ tuşla döndür, tekerlekle yaklaş.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  <div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -143,7 +154,7 @@ function present(){
  reportTimer=setTimeout(()=>r.hidden=true,op==='hit'?2900:1600)
  if(op==='hit')document.querySelector('.dice')?.animate([{transform:'translateY(-6px)',opacity:.15},{transform:'translateY(0)',opacity:1}],{duration:260,iterations:3})
 }
-function march(m){
+function march(m){if(active3)return world.move(m);
  if(!['hit','move'].includes(m.op))return
  let u=M[m.a],v=M[m.b],dx=v.x-u.x,dy=(v.y-u.y)*.87
  let svg=document.createElementNS('http://www.w3.org/2000/svg','g')
@@ -196,6 +207,8 @@ function render(){
  ${online&&!me&&p&&!s.players[p].bot?'<button onclick="request({op:&#39;auto&#39;,i:s.turn})">Kopan oyuncuyu bota devret</button>':''}`
  if(!online&&s.win==null&&s.players[p].bot)timer=setTimeout(()=>{bot(s);render();present()},s.event?.op==='hit'?3400:1950)
 }
+try{world=buildWorld();mode(true)}
+catch(err){console.error(err);mode(false);$('viewMode').disabled=true;$('viewMode').textContent='WebGL kapalı · 2B'}
 home()
 if(location.protocol!=='file:'&&sessionStorage.ren){auth=JSON.parse(sessionStorage.ren);request({op:'poll'})}
 

@@ -2,6 +2,7 @@ const http=require('node:http'),fs=require('node:fs'),{randomUUID,randomBytes}=r
 const rooms=new Map(),assets={'/':'text/html','/style.css':'text/css','/map.js':'text/javascript','/rules.js':'text/javascript','/app.js':'text/javascript'}
 assets["/audio.js"]="text/javascript";for(const id of ["march","dice","move","gun","card"])assets["/"+id+".mp3"]="audio/mpeg"
 assets['/terrain.webp']=assets['/units.webp']='image/webp'
+assets['/world.js']=assets['/three.js']='text/javascript'
 function api(m){
  let {op,code,key}=m,r=rooms.get(code),name=String(m.name||'Komutan').trim().slice(0,16)||'Komutan'
  if(op==='create'){
