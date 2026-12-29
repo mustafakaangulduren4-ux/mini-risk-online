@@ -1,8 +1,8 @@
-# Ren Seferi 0.12
+# Ren Seferi 0.14
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.12.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.14.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -46,7 +46,13 @@ Haritanın sağ alt köşesindeki Sadece sayılar düğmesi asker figürlerini g
 
 ## Bot zorluğu
 
-Tek oyunculu oyunda ana menüden, çevrim içi oyunda oda sahibi olarak lobiden seçim yapabilirsin. Seçim tüm botlara uygulanır. Kolay bot rastgele hedef seçer ve turda en çok iki kez saldırır. Normal bot güçlü cephelerinden saldırır. Zor bot bölge tamamlamaya, rakip bonuslarını kesmeye ve sınırlarını korumaya öncelik verir. Başlangıç asker sayısı, zarlar ve kart ihtimalleri zorluktan etkilenmez.
+Tek oyunculu oyunda ana menüden, çevrim içi oyunda oda sahibi olarak lobiden seçim yapabilirsin. Seçim tüm botlara uygulanır. Botlar şehirde kalacak askerleri düşüp otomatik savaşın kazanılma olasılığını hesaplar. 120 askerin üzerindeki savaşlarda oran yaklaşık hesaplanır.
+
+- Kolay en az %70 şans arar. Güvenli seçenekler arasında bazen daha az kazançlı bir hedef seçer ve erken durabilir. Tur başına en fazla dört, iki kişilik oyunda sekiz saldırı yapabilir.
+- Normal bölgeyi tamamlayacak şehirleri ve ilerleme kaydettiği bölgeleri tercih eder. Genel eşiği %70, bölgeyi tamamlayacaksa %64.
+- Zor ayrıca sınırdaki tehdide göre asker bırakır, bonuslu bölgeleri takviye eder ve düşman bonusunu kesmek için de %64 eşiğini kullanır.
+
+Başlangıç asker sayısı, zarlar ve kart ihtimalleri zorluktan etkilenmez.
 
 ## Sıra bildirimi
 

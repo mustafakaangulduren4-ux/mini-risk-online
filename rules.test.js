@@ -75,10 +75,10 @@ test('Bot hedefinde kaybedilen saldırı, fetih ve otomatik savaş tek çekiliş
   }finally{Math.random=old}
  }
 })
-test('Kolay bot ikinci saldırıdan sonra sevkiyata geçer',()=>{
+test('Kolay bot iki kişilik oyunda sekizinci saldırıdan sonra sevkiyata geçer',()=>{
  for(let level=0;level<3;level++){
   let s=init([{bot:true},{}],level)
-  s.phase=1;s.pool=0;s.attacks=2;s.o.fill(1);s.o[0]=0;s.t.fill(1);s.t[0]=12
+  s.phase=1;s.pool=0;s.attacks=8;s.o.fill(1);s.o[0]=0;s.t.fill(1);s.t[0]=12
   assert(bot(s));assert.equal(s.event.op,level===0?'next':'hit')
  }
 })
@@ -120,4 +120,35 @@ test('Asker silme yalnızca oda sahibine açık, son asker korunur',()=>{
  assert(!grant(s,0,{...m,player:0}))
  assert(grant(s,0,m));assert.equal(s.t[city],1);assert.equal(s.event.n,-4)
  assert(!grant(s,0,{...m,n:1}));assert.equal(s.pool,pool);assert.equal(s.deadline,deadline);assert.equal(s.turn,1)
+})
+test('Otomatik savaşta beraberlik savunmacıya gider',()=>{
+ const {conquestChance}=require('./public/rules')
+ assert.equal(conquestChance(1,1),15/36)
+ assert(Math.abs(conquestChance(2,1)-.754244)<.000001)
+ assert(conquestChance(4,2)>.70)
+ assert(conquestChance(1200,12000)<.01)
+})
+function scenario(level,ids){
+ const s=init([{bot:true},{}],level)
+ s.o.fill(1);s.t.fill(1);ids.forEach(i=>s.o[i]=0)
+ s.phase=1;s.pool=0
+ return s
+}
+test('Hiçbir bot 2 askerli şehirden tek savunmacıya saldırmaz',()=>{
+ for(const l of [0,1,2]){
+  const s=scenario(l,[0]);s.t[0]=2
+  assert(bot(s));assert.equal(s.event.op,'next')
+ }
+})
+test('Normal bot eşit güçteki hedeflerden bölgeyi tamamlayanı seçer',()=>{
+ const s=scenario(1,[0,2,5]);s.t[0]=5
+ assert(bot(s));assert.equal(s.event.b,1)
+})
+test('Zor bot bonus sınırını güçlendirir ve saldırırken yedek bırakır',()=>{
+ const s=scenario(2,[0,1,2,5])
+ s.phase=0;s.pool=6;s.t[17]=5
+ assert(bot(s));assert.equal(s.event.a,0);assert.equal(s.t[0],4)
+ const q=scenario(2,[0,1,2,5]);q.t[2]=10;q.t[5]=2;q.t[3]=1
+ q.o[5]=1;q.t[5]=7
+ assert(bot(q));assert.equal(q.event.op,'hit');assert(q.t[2]>=3)
 })

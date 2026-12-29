@@ -17,35 +17,15 @@ const defs=`<defs>
 
 <image id="sheet" href="${unitsURL}" width="2172" height="724"/>
 <clipPath id="coat"><path d="M51 296V42H141L144 150L137 175L149 227L183 281L183 300Z"/></clipPath>
-<clipPath id="mount"><path d="M249 300V128L342 115L350 94L359 78L360 12H504V300Z"/></clipPath>
+<clipPath id="mount"><path d="M249 300V128L342 115L350 94L359 78L360 40L374 12H504V300Z"/></clipPath>
 <g id="footBody"><g transform="scale(.224) translate(-115 -291)" clip-path="url(#coat)"><use href="#sheet" transform="scale(.41436464)"/></g></g>
 <g id="riderBody"><g transform="scale(.222) translate(-374 -291)" clip-path="url(#mount)"><use href="#sheet" transform="scale(.41436464)"/></g></g>
-<linearGradient id="gilt" x1="0%" y1="0%" x2="5%" y2="100%"><stop stop-color="#fff2b6"/><stop offset=".4" stop-color="#e7ae43"/><stop offset=".68" stop-color="#9b561a"/><stop offset="1" stop-color="#ffdd78"/></linearGradient>
-<linearGradient id="honed" x1="0%" y1="0%" x2="15%" y2="100%"><stop stop-color="#fff"/><stop offset=".33" stop-color="#95b5c8"/><stop offset=".49" stop-color="#fff"/><stop offset=".88" stop-color="#a6bfce"/><stop offset="1" stop-color="#536579"/></linearGradient>
-<g id="leatherGrip" stroke-linejoin="round">
-<rect x="-1.6" y="-5" width="3.2" height="11" rx="1" fill="#552f21" stroke="#251812" stroke-width=".8"/>
-<path d="M-1.4 -3l2.8 1m-2.8 1l2.8 1m-2.8 1l2.8 1m-2.8 1l2.8 1" stroke="#bd8649" stroke-width=".7"/>
-<circle cy="6.3" r="2.2" fill="url(#gilt)" stroke="#4f3218" stroke-width=".8"/>
-</g>
-<g id="straightSword" stroke-linejoin="round">
-<path d="M-2.65 -5L-1.85 -36L0 -44L1.85 -36L2.65 -5Z" fill="url(#honed)" stroke="#24334a" stroke-width="1.15"/>
-<path d="M0 -42L.2 -7L2 -6L1.35 -36Z" fill="#faffff"/>
-<path d="M-.7 -10L-.55 -35" stroke="#485d71" stroke-width=".75"/>
-<use href="#leatherGrip"/>
-<path d="M-7 -3L-7 -5.6Q0 -9 7 -5.6L7 -3L2 -4L0 -2L-2 -4Z" fill="url(#gilt)" stroke="#4a2b15" stroke-width=".9"/>
-<circle cy="-5" r="1.55" fill="#19445b" stroke="#ffe18c" stroke-width=".6"/>
-</g>
-<g id="cavalrySabre" stroke-linejoin="round">
-<path d="M-2.5 -5Q-2 -33 12 -46Q4 -32 2.6 -5Z" fill="url(#honed)" stroke="#253449" stroke-width="1.15"/>
-<path d="M.35 -6Q1 -30 10 -43Q3 -27 2 -6Z" fill="#fff"/>
-<path d="M-.95 -9Q-.1 -25 5.5 -36" fill="none" stroke="#496883" stroke-width=".8"/>
-<use href="#leatherGrip"/>
-<path d="M-6 -6Q-2 -4 4 -7C10 -5 7 7 0 6M2 -5Q8 -1 1 5" fill="none" stroke="#4f311c" stroke-width="3.2" stroke-linecap="round"/>
-<path d="M-6 -6Q-2 -4 4 -7C10 -5 7 7 0 6M2 -5Q8 -1 1 5" fill="none" stroke="url(#gilt)" stroke-width="1.95" stroke-linecap="round"/>
-</g>
-<g id="inf"><use href="#footBody"/><use href="#straightSword" transform="translate(-8.5 -24) rotate(43) scale(.58 .84)"/></g>
-<clipPath id="mountedHand"><path d="M-31 2V-50L-12 -54L-8 -54L-6 -56L-3 -56L-2 -63H31V2Z"/></clipPath>
-<g id="horse"><g clip-path="url(#mountedHand)"><svg x="-30" y="-66" width="60" height="67" viewBox="598 0 637 724"><use href="#sheet"/></svg></g><use href="#cavalrySabre" transform="translate(-11 -55) rotate(48) scale(.49 .61)"/></g>
+<!-- Retain the painted hilt, fingers and blade as a single wrist joint. -->
+<clipPath id="sabreOutline"><path d="M725 172V0H966V31L843 81L817 106L805 111L807 119Q799 137 778 136L775 128L766 128L760 172Z"/></clipPath>
+<g id="sabreHand"><g transform="scale(.093) translate(-786 -104)" clip-path="url(#sabreOutline)"><use href="#sheet"/></g></g>
+<clipPath id="sleeveEnd"><path d="M-21 -71H22V2H-21V-19H-6.8V-24.4L-11 -24.6H-21Z"/></clipPath>
+<g id="inf"><use href="#footBody" clip-path="url(#sleeveEnd)"/><use href="#sabreHand" transform="translate(-8.7 -22.9) rotate(36) scale(1.16) matrix(0 -1 -1 0 0 0)"/></g>
+<g id="horse"><svg x="-30" y="-66" width="60" height="67" viewBox="598 0 637 724"><use href="#sheet"/></svg></g>
 <g id="gun"><svg x="-35" y="-60" width="70" height="61" viewBox="1366 0 806 724"><use href="#sheet"/></svg></g>
 </defs>`
 let view=[0,0,1100,910],drag
@@ -102,12 +82,12 @@ function paint(){
 
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(flash);flash=setTimeout(()=>$('toast').hidden=true,3400)}
 let preferredLevel=1
-const levelInfo=['En fazla iki saldırı yapar, hedefini rastgele seçer.','Güçlü olduğu cephelerden saldırır.','Bölge bonuslarını hedefler, zayıf sınırlarını güçlendirir.']
+const levelInfo=['Güvenli hedefler seçer. Bazen erken durur.','Bölge tamamlamaya odaklanır, riskli savaşlardan kaçınır.','Tehlikedeki sınırları korur ve rakiplerin bölge bonuslarını kesmeye çalışır.']
 function difficulty(){
  return `<div class="levelBox"><label for="difficulty">Bot zorluğu</label><select id="difficulty" onchange="preferredLevel=+this.value;$('levelInfo').textContent=levelInfo[preferredLevel]">${levels.map((name,i)=>'<option value="'+i+'" '+(preferredLevel===i?'selected':'')+'>'+name+'</option>').join('')}</select><div id="levelInfo" class="muted">${levelInfo[preferredLevel]}</div></div>`
 }
 function home(){
- panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.12</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
+ panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.14</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  ${difficulty()}<div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -296,8 +276,7 @@ function slash(e,duration){
  <path d="M0 0 L8 5 L19 1" stroke="#263953" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
  <path d="M0 -2 L4 0 M15 0 L17 5" stroke="#e6b462" stroke-width="2.5"/>
  <g transform="translate(19 1)"><g class="blade">
- <use transform="scale(.78 1)" href="#${rider?'cavalrySabre':'straightSword'}"/>
- <circle r="2.8" fill="#e6c198" stroke="#483524"/>
+ <use href="#sabreHand" transform="rotate(-29) scale(1.17) matrix(0 -1 -1 0 0 0)"/>
  </g></g></g></g></g>
  <path class="trail" d="M-15 -100 Q69 -111 65 -22 Q62 -97 -15 -100" fill="#fff6ca" opacity="0"/>
  </g></g>

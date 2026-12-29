@@ -15,7 +15,7 @@ const levels=['Kolay','Normal','Zor']
 const TURN_MS=60000
 function advanceTurn(s,now){
  do{s.turn=(s.turn+1)%s.players.length;if(!s.turn)s.round++}while(!s.o.includes(s.turn))
- s.attacks=0;s.moved=false;s.phase=0;s.pool=income(s,s.turn);s.roll=null
+ s.attacks=0;s.guarded=false;s.moved=false;s.phase=0;s.pool=income(s,s.turn);s.roll=null
  s.deadline=now+TURN_MS
 }
 function expireTurn(s,now=Date.now()){
@@ -105,53 +105,88 @@ function play(s,m){
  }else return false
  s.event=event;s.rev++;return true
 }
+// Full-battle win probability. Each row counts equally likely dice outcomes
+// by attacker losses (0, 1, 2). Ties go to the defender, just as in fight().
+const outcomes=[null,[null,[15,21],[55,161]],[null,[125,91],[295,420,581]],[null,[855,441],[2890,2611,2275]]]
+const chances=Array.from({length:121},()=>[])
+function conquestChance(a,d){
+ if(!d)return 1
+ if(!a)return 0
+ // Bound cache and recursion for unusually large host grants.
+ if(a>120||d>120){
+  const scale=120/Math.max(a,d)
+  return conquestChance(Math.floor(a*scale),Math.min(120,Math.ceil(d*scale)))
+ }
+ if(chances[a][d]!=null)return chances[a][d]
+ const counts=outcomes[Math.min(3,a)][Math.min(2,d)]
+ let sum=0,total=0
+ counts.forEach((v,i)=>{sum+=v*conquestChance(a-i,d-(counts.length-1-i));total+=v})
+ return chances[a][d]=sum/total
+}
 function bot(s){
- let p=s.turn,L=own(s,p),edges=L.flatMap(d=>d.n.filter(b=>s.o[b]!==p).map(b=>({a:d.id,b})))
- const easy=s.level===0,hard=s.level===2
- const random=list=>list[Math.floor(Math.random()*list.length)]
- const front=new Set(edges.map(e=>e.a))
- const missing=R.map(r=>r.ids.filter(i=>s.o[i]!==p).length)
- const danger=i=>Math.max(0,...M[i].n.filter(j=>s.o[j]!==p).map(j=>s.t[j]-1))
- function score({a,b}){
- const g=M[b].g,home=M[a].g
- let value=s.t[a]-s.t[b]+3*(1-missing[g]/R[g].ids.length)
- if(hard){
- if(missing[g]===1)value+=5+R[g].bonus
- if(full(s,g,s.o[b]))value+=3+R[g].bonus
- if(own(s,s.o[b]).length===1)value+=5
- if(!missing[home]&&danger(a)>=s.t[a])value+=s.phase===0?4:-3
- value+=Math.min(3,M[b].n.filter(i=>s.o[i]!==p&&s.t[i]===1).length)
+ const p=s.turn,t=s.t,o=s.o,L=own(s,p),easy=s.level===0,hard=s.level===2
+ const edges=L.flatMap(d=>d.n.filter(b=>o[b]!==p).map(b=>({a:d.id,b})))
+ const front=[...new Set(edges.map(e=>e.a))]
+ const missing=R.map(r=>r.ids.filter(i=>o[i]!==p).length)
+ const danger=(i,except)=>Math.max(0,...M[i].n.filter(j=>j!==except&&o[j]!==p).map(j=>t[j]-1))
+ const bonus=i=>missing[M[i].g]===0?R[M[i].g].bonus:0
+ function plan({a,b}){
+  const g=M[b].g,finish=missing[g]===1,cut=hard&&full(s,g,o[b])
+  const threat=hard?danger(a,b):0
+  const keep=threat?Math.max(1,bonus(a)?threat:Math.ceil(threat*.35)):1
+  const n=Math.max(0,t[a]+s.pool-keep)
+  const chance=conquestChance(n,t[b])
+  const threshold=easy ? .70 : (finish||cut) ? .64 : .70
+  let score=chance*9-Math.min(6,t[b]*.45)
+  if(finish)score+=5+R[g].bonus
+  if(!easy){
+   score+=3*(1-missing[g]/R[g].ids.length)
+   if(hard){
+    if(cut)score+=4+R[g].bonus
+    if(!o.some((v,i)=>i!==b&&v===o[b]))score+=7
+    score+=Math.min(3,M[b].n.filter(i=>o[i]!==p&&t[i]===1).length)*.65
+    if(danger(b)>n-t[b]&&!finish&&!cut)score-=3
+   }
+  }
+  return {a,b,n,chance,score,safe:chance>=threshold}
  }
- return value
- }
- if(!easy)edges.sort((a,b)=>score(b)-score(a))
+ const ranked=edges.map(plan).sort((x,y)=>Number(y.safe)-Number(x.safe)||y.score-x.score)
+ const safe=ranked.filter(e=>e.safe)
+ const pick=list=>list[Math.floor(Math.random()*list.length)]
+ const need=i=>danger(i)-t[i]+(bonus(i)?4+bonus(i):0)
  if(!s.phase){
- let set=rewards.findIndex((_,k)=>countCards(s,p,k)>=3)
- if(set>=0)return play(s,{op:'card',a:set})
- if(s.pool)return play(s,{op:'add',a:(easy?random(edges):edges[0]).a,n:s.pool})
+  const set=rewards.findIndex((_,k)=>countCards(s,p,k)>=3)
+  if(set>=0)return play(s,{op:'card',a:set})
+  if(s.pool){
+   if(hard&&!s.guarded){
+    const border=front.filter(i=>bonus(i)&&danger(i)>t[i]).sort((a,b)=>need(b)-need(a))[0]
+    if(border!=null){
+     s.guarded=true
+     return play(s,{op:'add',a:border,n:Math.min(s.pool,danger(border)-t[border])})
+    }
+   }
+   const target=ranked[0]
+   return play(s,{op:'add',a:target.a,n:s.pool})
+  }
  }else if(s.phase===1){
- let options=edges.filter(({a,b})=>s.t[a]>s.t[b])
- if(easy&&s.attacks>=2)options=[]
- let e=easy?random(options):options[0]
- if(e){
- let n=s.t[e.a]-1
- if(hard&&!missing[M[e.a].g]&&M[e.a].n.some(j=>j!==e.b&&s.o[j]!==p))
- n-=Math.min(Math.max(0,n-s.t[e.b]-1),Math.floor(danger(e.a)/2))
- return play(s,{...e,op:'hit',n,mode:0})
- }
- }else if(!easy&&!s.moved){
- const sources=L.filter(d=>s.t[d.id]>1&&!front.has(d.id))
- if(hard)sources.sort((a,b)=>s.t[b.id]-s.t[a.id])
- for(let d of sources){
- const reachable=connected(s,d.id).filter(i=>front.has(i))
- const need=i=>danger(i)-s.t[i]+(missing[M[i].g]===0?6:0)
- if(hard)reachable.sort((a,b)=>need(b)-need(a))
- let b=hard?reachable[0]:edges.find(e=>reachable.includes(e.a))?.a
- if(b!=null)return play(s,{op:'move',a:d.id,b,n:s.t[d.id]-1})
- if(!hard)break
- }
+  const easyLimit=s.players.length===2?8:4
+  if(easy&&(s.attacks>=easyLimit||(s.attacks>=1&&Math.random()>=.96)))return play(s,{op:'next'})
+  const e=easy && Math.random()<.08 ? pick(safe) : safe[0]
+  if(e)return play(s,{op:'hit',a:e.a,b:e.b,n:e.n,mode:0})
+ }else if(!s.moved){
+  let best
+  for(const {id:a} of L){
+   if(t[a]<=1||front.includes(a))continue
+   const reach=connected(s,a)
+   for(const b of front){
+    if(!reach.includes(b))continue
+    const score=hard?need(b)+Math.min(t[a],6)*.5:ranked.find(e=>e.a===b).score
+    if(!best||score>best.score)best={a,b,score}
+   }
+  }
+  if(best)return play(s,{op:'move',a:best.a,b:best.b,n:t[best.a]-1})
  }
  return play(s,{op:'next'})
 }
-if(typeof module!=='undefined')module.exports={expireTurn,grant,init,play,bot,M,R,connected,draw,fight,income}
+if(typeof module!=='undefined')module.exports={conquestChance,expireTurn,grant,init,play,bot,M,R,connected,draw,fight,income}
 
