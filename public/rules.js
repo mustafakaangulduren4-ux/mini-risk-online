@@ -63,7 +63,18 @@ function play(s,m){
  let event={op,a,b,n,p}
  let valid=i=>Number.isInteger(i)&&o[i]===p,amt=Number.isInteger(n)&&n>0
  let note=x=>{s.log.unshift(s.players[p].name+' · '+x);s.log.length=Math.min(s.log.length,6)}
- if(op==='next'){
+ if(op==='surrender'){
+  if(s.players[p].bot||!Number.isInteger(b)||b===p||!s.players[b]||!o.includes(b)||!o.includes(p))return false
+  const lands=own(s,p)
+  for(const city of lands)o[city.id]=b
+  s.players[p].withdrawn=true
+  s.cards[p]=[]
+  s.pool=0;s.roll=null
+  event.n=lands.length
+  note('Çekildi · '+event.n+' şehir → '+s.players[b].name)
+  if(o.every(i=>i===b)){s.win=b;s.turn=b}
+  else advanceTurn(s,Date.now())
+ }else if(op==='next'){
  if(s.pool)return false
  if(f<2)s.phase++
  else{

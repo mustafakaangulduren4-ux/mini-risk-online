@@ -164,3 +164,14 @@ test('4 + 4 takviye yalnızca son yerleştirmede saldırı aşamasını başlat�
  assert.equal(s.attacks,0);assert.equal(s.deadline,deadline)
  t[a]+=4;t[b]+=4;assert.deepEqual(s.t,t)
 })
+test('Çekilen oyuncu tüm şehirlerini seçtiği orduya bırakır ve sıradan çıkar',()=>{
+ const s=init([{},{},{}]),o=s.o.slice(),t=s.t.slice()
+ s.cards[0]=[{k:1}]
+ for(const b of [0,3,-1,'1',null])assert(!play(s,{op:'surrender',b}))
+ assert(play(s,{op:'surrender',b:2}))
+ assert.deepEqual(s.o,o.map(i=>i===0?2:i));assert.deepEqual(s.t,t)
+ assert.equal(s.cards[0].length,0);assert.equal(s.turn,1);assert.equal(s.pool,income(s,1))
+ assert(!play(s,{op:'surrender',b:0}))
+ assert(play(s,{op:'surrender',b:2}));assert.equal(s.win,2);assert.equal(s.turn,2)
+ assert(!play(s,{op:'surrender',b:1}))
+})

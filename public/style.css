@@ -109,3 +109,17 @@ main{height:auto}aside{width:100%;padding:14px 16px}#sea{height:56dvh;min-height
 #addTroops[aria-pressed=true]{border-color:#e9c581;color:#ffda91;background:#473a27}
 #takeTroops[aria-pressed=true],.removeConfirm{background:#69372e;color:#fff2ec;border-color:#ed9985}
 #grantBox{max-height:92dvh;overflow:auto}
+#victory{width:min(460px,92vw);padding:32px 20px;text-align:center;border:1px solid #e3c283;background:radial-gradient(ellipse at top,#29464a,#0b2028 72%);box-shadow:inset 0 0 0 6px #11282b,inset 0 0 0 7px #ac905871,0 28px 90px #0009}
+#victory::backdrop{background:#03131bba;backdrop-filter:blur(3px)}
+#victory h2{font:700 clamp(42px,10vw,68px) Georgia,serif;color:#ffdf97;letter-spacing:.1em;padding-left:.1em;line-height:1;margin:5px 0 20px;text-shadow:0 3px 0 #604620}
+#champion{font-size:22px;font-weight:700;overflow-wrap:anywhere}
+#summaryText{margin:7px 0 25px}
+.victoryActions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+@media(prefers-reduced-motion:no-preference){#victory[open]{animation:winRise .52s ease-out} @keyframes winRise{from{opacity:0;transform:translateY(14px) scale(.94)}to{opacity:1;transform:none}}}
+#whiteFlag{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0;font-size:14px;color:#f7f3e8;background:#1d3640;border:1px solid #52696e}
+#whiteFlag svg{width:17px;height:17px;flex:none}
+#whiteFlag:hover:not(:disabled){background:#324b55}
+#retreat{width:min(390px,94vw);padding:24px}
+#successor{display:block;margin:10px 0 16px;width:100%}
+#handoff{color:#f5dca2;overflow-wrap:anywhere}
+#retreat .row{margin-top:20px}

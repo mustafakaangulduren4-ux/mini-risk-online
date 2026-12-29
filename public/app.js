@@ -108,11 +108,18 @@ const levelInfo=['Güvenli hedefler seçer. Bazen erken durur.','Bölge tamamlam
 function difficulty(){
  return `<div class="levelBox"><label for="difficulty">Bot zorluğu</label><select id="difficulty" onchange="preferredLevel=+this.value;$('levelInfo').textContent=levelInfo[preferredLevel]">${levels.map((name,i)=>'<option value="'+i+'" '+(preferredLevel===i?'selected':'')+'>'+name+'</option>').join('')}</select><div id="levelInfo" class="muted">${levelInfo[preferredLevel]}</div></div>`
 }
+let localMatch=false
+function localGame(){
+ localMatch=true
+ const names=Array.from({length:+$('localCount').value},(_,i)=>({name:(!i&&$('nick').value.trim())||'Oyuncu '+(i+1)}))
+ s=init(names);me=s.turn;resetView();render()
+}
 function home(){
- panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.18</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
+ panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.20</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  ${difficulty()}<div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
+ <details><summary>Aynı cihazda oyna · Botsuz</summary><div class="row"><select aria-label="Oyuncu sayısı" id="localCount">${[2,3,4,5,6].map(n=>'<option value="'+n+'">'+n+' oyuncu</option>').join('')}</select><button onclick="localGame()">Başlat</button></div></details>
  <hr><small>BÖLGE BONUSLARI</small>${bonusList()}`
  paint()
 }
@@ -124,12 +131,12 @@ function showRegions(){
 }
 function highlight(g){if(locked)return;$('regionsPanel').close();focusG=focusG===g?-1:g;paint()}
 function solo(){s=init([{name:$('nick').value.trim()||'Komutan'},...['Otto','Fritz','Klara','Bruno','Ida'].slice(0,+$('bots').value).map(name=>({name,bot:true}))],preferredLevel);resetView();render()}
-function connect(op){request({op,name:$('nick').value,code:$('code').value.trim().toUpperCase(),bots:+$('bots').value})}
+function connect(op){request({op,name:$('nick').value,code:$('code').value.trim().toUpperCase(),bots:0})}
 let offset=0,waitingClock=false,combatResult=null,animationId=0
 function clearTurnUI(){
  clearTimeout(timer);clearTimeout(awardTimer);animationId++
  combatResult=null;locked=false;a=b=-1
- for(let id of ['prize','grantBox'])if($(id).open)$(id).close()
+ for(let id of ['prize','grantBox','retreat'])if($(id).open)$(id).close()
 }
 function updateClock(){
  if(!s||s.win!=null||combatResult?.win!=null)return
@@ -177,8 +184,15 @@ async function request(m){
 }
 setInterval(()=>{if(online&&!locked)request({op:'poll'})},800)
 function leave(){if(confirm('Oyundan çıkılsın mı?')){sessionStorage.removeItem('ren');location.reload()}}
+function lobbyOptions(){
+ const n=+$('bots').value,waiting=n===0&&roster.length<2
+ panel.querySelector('.levelBox').style.display=n?'grid':'none'
+ $('startMatch').disabled=waiting
+ $('roomNote').textContent=waiting?'Botsuz başlamak için bir arkadaşının katılmasını bekle.':n?'Toplam '+(n+roster.length)+' oyuncu':'Yalnızca odadaki oyuncular katılacak.'
+}
 function lobby(n){
- panel.innerHTML=`<small>ODA KODUN</small><h1>${auth.code}</h1><p>Arkadaşına site adresini ve bu kodu gönder.</p><hr>${roster.map((p,i)=>'<p>'+dot(colors[i])+esc(p.name)+(me===i?' (sen)':'')+'</p>').join('')}${me?'<p>Oda sahibinin başlatması bekleniyor…</p>':`${difficulty()}<div class="row"><select id="bots">${Array.from({length:7-roster.length},(_,i)=>'<option value="'+i+'" '+(i===Math.min(n,6-roster.length)?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="request({op:'start',level:preferredLevel,bots:+$('bots').value})">Başlat</button></div>`}`
+ panel.innerHTML=`<small>ODA KODUN</small><h1>${auth.code}</h1><p>Arkadaşına site adresini ve bu kodu gönder.</p><hr>${roster.map((p,i)=>'<p>'+dot(colors[i])+esc(p.name)+(me===i?' (sen)':'')+'</p>').join('')}${me?'<p>Oda sahibinin başlatması bekleniyor…</p>':`${difficulty()}<div class="row"><select id="bots" aria-label="Bot sayısı" onchange="lobbyOptions()">${Array.from({length:7-roster.length},(_,i)=>'<option value="'+i+'" '+(i===Math.min(n,6-roster.length)?'selected':'')+'>'+(i?i+' bot':'Botsuz')+'</option>').join('')}</select><button id="startMatch" class="gold" onclick="request({op:'start',level:preferredLevel,bots:+$('bots').value})">Başlat</button></div><p id="roomNote" class="muted"></p>`}`
+ if(!me)lobbyOptions()
 }
 function setList(){
  return kinds.map((kind,k)=>{
@@ -225,6 +239,8 @@ function status(message=''){
  }
 }
 function dispatchEventStep(){
+ if(localMatch)me=s.turn
+ if($('retreat').open)$('retreat').close()
  const e=s.event
  if(e?.op==='hit'&&e.before&&shown!==s.rev){battle(e);return}
  render();present()
@@ -365,7 +381,7 @@ function battle(e){
  $('mode').value=String(e.mode??0)
  panel.querySelector('.action .gold').textContent='Tekrar saldır'
  }
- if(e.card!=null&&p===me)reward(e)
+ if(s.win==null&&e.card!=null&&p===me)reward(e)
  },finish)
 }
 function reward(e){
@@ -392,7 +408,8 @@ function present(){
  let desc=''
  if(op==='hit')return
  march(e)
- if(op==='timeout'){desc=who(p)+' için süre doldu. Yeni sıra · '+who(s.turn)}
+ if(op==='surrender'){desc=esc(s.players[p].name)+' çekildi · '+n+' şehir → '+esc(s.players[j].name)}
+ else if(op==='timeout'){desc=who(p)+' için süre doldu. Yeni sıra · '+who(s.turn)}
  else if(op==='grant'){
  desc=who(p)+' · '+M[i].name+(n>0?' +':' ')+n+' asker';cue('move');mark(i,n>0?'#ffed91':'#ff876e')
  }else if(op==='move'){desc=M[i].name+' → '+M[j].name+' · '+n+' asker';cue('move')}
@@ -423,9 +440,31 @@ function pick(i){if(locked||checkTime())return;
  else return toast('Önce kendi şehrini, sonra işaretli bir hedefi seç.')
  render()
 }
+function offerRetreat(){
+ if(locked||checkTime()||s.turn!==me||s.win!=null||!s.o.includes(me))return
+ const pick=$('successor')
+ pick.replaceChildren(new Option('Oyuncu seç',''),...s.players.flatMap((q,i)=>i===me||!s.o.includes(i)?[]:[new Option((i+1)+'. '+q.name+(q.bot?' (Bot)':''),i)]))
+ const cities=own(s,me),troops=cities.reduce((n,d)=>n+s.t[d.id],0)
+ pick.onchange=()=>{
+  const empty=pick.value===''
+  $('confirmRetreat').disabled=empty
+  $('handoff').textContent=empty?'Tüm şehirlerin ve bu şehirlerdeki askerlerin devredilecek.':cities.length+' şehir ve '+troops+' asker → '+pick.selectedOptions[0].text+(pick.options.length===2?' · Bu oyuncu maçı kazanacak.':'')
+ }
+ pick.onchange()
+ $('retreat').showModal()
+}
+$('withdrawForm').onsubmit=e=>{
+ e.preventDefault()
+ if(locked||checkTime()||s.turn!==me||!$('successor').value)return
+ const m={op:'surrender',b:Number($('successor').value),rev:s.rev}
+ $('retreat').close()
+ if(online)return request(m)
+ if(play(s,m)){clearTurnUI();dispatchEventStep()}
+}
 function action(){
  if(locked)return '<div class="action"><b>'+M[s.event.a].name+' → '+M[s.event.b].name+'</b><p>'+(s.roll?(s.event.won?'Şehir ele geçirildi':'Savunma sürdü'):'Saldırı sürüyor…')+'</p></div>'
  if(s.win!=null)return '<h2>'+esc(s.players[s.win].name)+' kazandı!</h2><button onclick="leave()">Ana menü</button>'
+ if(s.players[me].withdrawn)return '<p>Seferden çekildin. Maçı izleyebilirsin.</p>'
  if(s.turn!==me)return '<p>'+esc(s.players[s.turn].name)+' hamlesini yapıyor…</p>'
  let f=s.phase,max=f?(a<0?0:s.t[a]-1):s.pool
  let h=!f?'Takviye için kendi şehrini seç.':a<0?'En az 2 askerin olan bir şehir seç.':!max?'Bu şehirde bir asker kalmalı.':!targets().length?'Uygun hedef yok. Başka bir şehir seç.':f===1?'Komşu düşman şehrini seç.':'Bağlantılı bir şehrine gönder. İstediğin kadar tekrarla.'
@@ -491,25 +530,40 @@ $('grantForm').onsubmit=async e=>{
  $('grantBox').close();a=b=-1;dispatchEventStep()
  }
 }
+let victoryShown=false
+function showVictory(){
+ if(victoryShown||locked||s.win==null)return
+ victoryShown=true
+ clearTimeout(awardTimer)
+ for(const dlg of document.querySelectorAll('dialog[open]'))dlg.close()
+ const winner=s.players[s.win]
+ $('champion').textContent=winner.name+(winner.bot?' (Bot)':'')+' kazandı!'
+ $('champion').style.color=colors[s.win]
+ $('summaryText').textContent=s.round+'. tur · '+M.length+' şehrin tamamı fethedildi.'
+ $('victory').showModal()
+ cue('victory')
+}
 function render(){
  if($('grantBox').open)grantPreview()
 
  clearTimeout(timer);focusG=-1;$('exitBtn').hidden=false;paint();status()
  let p=s.turn,r=s.roll,open=$('bonus')?.open??false
  let faces=z=>z.map(n=>'⚀⚁⚂⚃⚄⚅'[n-1]).join('')
- panel.innerHTML=`<div class="playerHead"><div><small>${online?'ODA '+auth.code:'TEK OYUNCU'}</small><h2>${dot(colors[me])}${esc(s.players[me].name)}</h2></div>
+ panel.innerHTML=`<div class="playerHead"><div><small>${online?'ODA '+auth.code:localMatch?'AYNI CİHAZ':'TEK OYUNCU'}</small><h2>${dot(colors[me])}${esc(s.players[me].name)}</h2></div>
  ${!me&&s.win==null?`<button id="grantBtn" onclick="openGrant()" ${locked?'disabled':''}>Asker yönet</button>`:''}</div>
  <div class="tabs">${phases.map((v,i)=>'<span class="'+(s.phase===i?'on':'')+'">'+v+'</span>').join('')}</div>${action()}
  ${r?`<div class="action"><small>${M[r.a].name} → ${M[r.b].name}</small><div class="row dice"><span style="color:#ffaf89">${faces(r.x)}</span><span style="color:#9ed9ff">${faces(r.y)}</span></div><div class="muted">${r.count} atış · Kayıp −${r.loss[0]} / −${r.loss[1]}</div></div>`:''}
  ${s.log.length?'<p class="muted">'+esc(s.log[0])+'</p>':''}
  <div class="rank heading"><span>ORDULAR</span><span>ŞEHİR</span><span>ASKER</span></div>
- ${s.players.map((q,i)=>`<div class="rank ${p===i?'activeRank':''}" style="--owner:${colors[i]};opacity:${s.o.includes(i)?1:.48}"><span>${dot(colors[i])}${i+1}. ${esc(q.name)}${i===me?' (sen)':q.bot?' · '+levels[s.level]+' bot':''}</span><b>${own(s,i).length}</b><b>${own(s,i).reduce((n,d)=>n+s.t[d.id],0)}</b></div>`).join('')}
- <div class="cardsTitle"><small>KARTLARIM</small><span>3 aynı kartla takviye</span></div>
+ ${s.players.map((q,i)=>`<div class="rank ${p===i?'activeRank':''}" style="--owner:${colors[i]};opacity:${s.o.includes(i)?1:.48}"><span>${dot(colors[i])}${i+1}. ${esc(q.name)}${q.withdrawn?' · Çekildi':i===me?' (sen)':q.bot?' · '+levels[s.level]+' bot':''}</span><b>${own(s,i).length}</b><b>${own(s,i).reduce((n,d)=>n+s.t[d.id],0)}</b></div>`).join('')}
+ ${s.win==null&&s.o.includes(me)?`<button id="whiteFlag" class="wide" onclick="offerRetreat()" ${p!==me||locked?'disabled':''}><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 19V2" stroke="white" stroke-width="2"/><path d="M4 2Q8 0 12 2T19 2V12Q16 14 12 12T4 12Z" fill="#fff"/></svg> ${p===me?'Beyaz bayrak · Çekil':'Sıranda çekilebilirsin'}</button>`:''}
+ <div ${s.o.includes(me)?'':'hidden'}><div class="cardsTitle"><small>KARTLARIM</small><span>3 aynı kartla takviye</span></div>
  <div class="sets">${setList()}</div>
  <details id="bonus" ${open?'open':''}><summary>Şu anki gelir +${income(s,me)} asker</summary>
  <p class="muted">Şehirler +${Math.max(3,Math.floor(own(s,me).length/3))} · Tam bölgeler +${income(s,me)-Math.max(3,Math.floor(own(s,me).length/3))}</p>${bonusList()}</details>
- <details><summary>Sefer günlüğü</summary>${s.log.map(l=>'<p class="muted">'+esc(l)+'</p>').join('')}</details>
+ </div><details><summary>Sefer günlüğü</summary>${s.log.map(l=>'<p class="muted">'+esc(l)+'</p>').join('')}</details>
  ${online&&!me&&p&&!s.players[p].bot?'<button onclick="request({op:&#39;auto&#39;,i:s.turn})">Kopan oyuncuyu bota devret</button>':''}`
+ if(s.win!=null)showVictory()
  if(!locked&&!online&&s.win==null&&s.players[p].bot)timer=setTimeout(()=>{if(!checkTime()){bot(s);dispatchEventStep()}},s.event?.op==='hit'?1100:1950)
 }
 home()

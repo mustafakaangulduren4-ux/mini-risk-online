@@ -1,8 +1,8 @@
-# Ren Seferi 0.18
+# Ren Seferi 0.20
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.18.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.20.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -57,3 +57,9 @@ Başlangıç asker sayısı, zarlar ve kart ihtimalleri zorluktan etkilenmez.
 ## Sıra bildirimi
 
 Tur devredildiğinde renkli bildirim 1,7 saniye görünür. Bildirim oyun süresini durdurmaz ve haritaya tıklamayı engellemez. Sekme başlığı sıranın kimde olduğunu gösterir. Ses menüsünde sıra değişim sesini her oyuncuda, yalnızca kendi sıranda veya kapalı olarak ayarlayabilirsin.
+
+## Botsuz oyun ve beyaz bayrak
+
+Çevrim içi odalar botsuz açılır. En az iki kişi olduğunda Başlat düğmesi etkinleşir. İstersen lobide bot sayısını artırabilirsin. Aynı bilgisayarda 2–6 kişi sırayla oynamak için Aynı cihazda oyna seçeneğini aç. İlk oyuncu komutan adını kullanır, diğerleri numarayla gösterilir.
+
+Kendi sıranda orduların altındaki beyaz bayrağa bas. Oyunda kalan başka bir oyuncuyu veya botu seç. Devret ve çekil düğmesiyle tüm şehirlerini, üzerlerindeki askerlerle birlikte bırakırsın. Kartlar ve dağıtılmamış takviyeler silinir. Çevrim içi oyuncu maçı izlemeye devam edebilir. Tek ordu kalırsa zafer ekranı açılır.

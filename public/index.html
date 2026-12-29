@@ -26,6 +26,26 @@
 <label class="row" for="turnSound">Sıra değişim sesi<select id="turnSound"><option value="all">Her oyuncuda</option><option value="mine">Sadece bende</option><option value="off">Kapalı</option></select></label>
 <label class="row" for="effects">Ses efektleri <b id="effectsPct"></b></label><input type="range" id="effects" min="0" max="100">
 <div class="row"><button onclick="cue('dice')">Zar</button><button onclick="cue('gun')">Top</button><button onclick="muteAll()">Tümünü sustur</button></div></dialog>
+<dialog id="victory" aria-labelledby="victoryTitle" aria-describedby="champion">
+<svg aria-hidden="true" viewBox="0 0 200 96" width="182" fill="#f1cd81">
+<defs><g id="laurel"><path d="M95 89Q43 80 43 21" fill="none" stroke="#be954f" stroke-width="2"/>
+<path d="M45 37Q30 19 44 5Q49 20 45 37M48 49Q29 45 26 25Q44 32 48 49M55 63Q34 65 27 46Q46 49 55 63M66 76Q44 83 36 66Q50 65 66 76M83 86Q68 99 52 84Q69 79 83 86M47 44Q47 27 61 21Q60 36 47 44M54 60Q51 44 64 37Q66 51 54 60M65 73Q60 58 71 53Q76 65 65 73M82 84Q68 75 80 65Q89 76 82 84"/></g></defs>
+<use href="#laurel"/><use href="#laurel" transform="translate(200 0) scale(-1 1)"/>
+<path d="M70 29L88 44L100 19L112 44L130 29L122 60H78ZM79 64H121V69H79Z"/>
+<path d="M100 41L105 49L100 56L95 49Z" fill="#253839"/></svg>
+<h2 id="victoryTitle">ZAFER</h2>
+<div id="champion"></div><p id="summaryText"></p>
+<div class="victoryActions"><button onclick="$('victory').close()">Haritayı gör</button><button class="gold" onclick="sessionStorage.removeItem('ren');location.reload()">Ana menü</button></div>
+</dialog>
+<dialog id="retreat" aria-labelledby="retreatTitle">
+<form id="withdrawForm">
+<small>BEYAZ BAYRAK</small><h2 id="retreatTitle">Seferden çekil</h2>
+<label for="successor">Şehirlerini kime bırakacaksın?</label>
+<select id="successor" class="wide" required></select>
+<p id="handoff"></p>
+<p class="muted">Kartların ve yerleştirmediğin takviyeler devredilmez. Bu işlem geri alınamaz.</p>
+<div class="row"><button type="button" onclick="$('retreat').close()">Vazgeç</button><button class="gold" id="confirmRetreat" disabled>Devret ve çekil</button></div>
+</form></dialog>
 <dialog id="prize"></dialog>
 <script src="audio.js"></script>
 <script src="map.js"></script><script src="rules.js"></script><script src="app.js"></script></html>

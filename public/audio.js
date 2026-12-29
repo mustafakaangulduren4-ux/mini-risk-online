@@ -1,5 +1,5 @@
 const tracks={},playing=new Set()
-for(let id of ['march','march2','turn','dice','move','gun','card']){
+for(let id of ['march','march2','turn','dice','move','gun','card','victory']){
  tracks[id]=new Audio(id+'.mp3')
  tracks[id].preload='auto'
 }
@@ -23,7 +23,7 @@ function startMusic(){
 function cue(id){
  if(!volume('effects'))return
  const fx=tracks[id].cloneNode()
- fx.gain=id==='turn'?.67:id==='gun'?.58:id==='dice'?.72:1
+ fx.gain=id==='victory' ? .78 : id==='turn'?.67:id==='gun'?.58:id==='dice'?.72:1
  fx.volume=volume('effects')*fx.gain
  playing.add(fx)
  fx.onended=()=>playing.delete(fx)
