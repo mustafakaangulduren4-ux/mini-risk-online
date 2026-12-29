@@ -1,8 +1,8 @@
-# Ren Seferi 0.11
+# Ren Seferi 0.12
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.11.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.12.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -36,9 +36,9 @@ Harita 2B açılır. Fareyle sürükle, tekerlekle yaklaş ve ⛶ ile haritayı 
 
 Ren Yürüyüşü ve Şafak Nöbeti sırayla çalar. Ses menüsünden parçayı değiştirebilir, efektleri dinleyebilir ve müzik ile efekt düzeylerini ayrı ayarlayabilirsin.
 
-## Asker ver
+## Asker yönetimi
 
-Oda sahibi maç sırasında sol paneldeki + Asker ver düğmesinden kendisine, arkadaşlarına veya botlara asker ekleyebilir. Oyuncuyu, ona ait şehri ve pozitif tam sayı olarak miktarı seç. Önizlemede yeni toplamı kontrol edip Asker ver düğmesine bas. Savaş animasyonu sırasında düğme geçici olarak kapanır. Tur sırası ve mevcut takviye hakkı değişmez. Her işlem sefer günlüğünde görünür. Tek oyunculu oyunda yetki sendedir.
+Oda sahibi maç sırasında sol paneldeki Asker yönet düğmesinden kendisine, arkadaşlarına veya botlara asker ekleyebilir. Oyuncuyu, ona ait şehri ve pozitif tam sayı olarak miktarı seç. Önizlemede yeni toplamı kontrol edip Asker ver düğmesine bas. Savaş animasyonu sırasında düğme geçici olarak kapanır. Tur sırası ve mevcut takviye hakkı değişmez. Asker sil seçeneğiyle oyuncudan veya bottan asker düşebilirsin. Şehirde en az 1 asker kalır. Her işlem sefer günlüğünde görünür. Tek oyunculu oyunda yetki sendedir.
 
 ## Görünüm
 
@@ -47,3 +47,7 @@ Haritanın sağ alt köşesindeki Sadece sayılar düğmesi asker figürlerini g
 ## Bot zorluğu
 
 Tek oyunculu oyunda ana menüden, çevrim içi oyunda oda sahibi olarak lobiden seçim yapabilirsin. Seçim tüm botlara uygulanır. Kolay bot rastgele hedef seçer ve turda en çok iki kez saldırır. Normal bot güçlü cephelerinden saldırır. Zor bot bölge tamamlamaya, rakip bonuslarını kesmeye ve sınırlarını korumaya öncelik verir. Başlangıç asker sayısı, zarlar ve kart ihtimalleri zorluktan etkilenmez.
+
+## Sıra bildirimi
+
+Tur devredildiğinde renkli bildirim 1,7 saniye görünür. Bildirim oyun süresini durdurmaz ve haritaya tıklamayı engellemez. Sekme başlığı sıranın kimde olduğunu gösterir. Ses menüsünde sıra değişim sesini her oyuncuda, yalnızca kendi sıranda veya kapalı olarak ayarlayabilirsin.

@@ -20,8 +20,32 @@ const defs=`<defs>
 <clipPath id="mount"><path d="M249 300V128L342 115L350 94L359 78L360 12H504V300Z"/></clipPath>
 <g id="footBody"><g transform="scale(.224) translate(-115 -291)" clip-path="url(#coat)"><use href="#sheet" transform="scale(.41436464)"/></g></g>
 <g id="riderBody"><g transform="scale(.222) translate(-374 -291)" clip-path="url(#mount)"><use href="#sheet" transform="scale(.41436464)"/></g></g>
-<g id="inf"><use href="#footBody"/><path d="M-9 -25L-5 -29M-7 -27L17 -55" stroke="#3d2d22" stroke-width="2.8"/><path d="M-7 -27L17 -55" stroke="#edf3f4" stroke-width="1.7"/><path d="M-10 -31L-3 -25" stroke="#f3be56" stroke-width="2"/></g>
-<g id="horse"><svg x="-30" y="-66" width="60" height="67" viewBox="598 0 637 724"><use href="#sheet"/></svg></g>
+<linearGradient id="gilt" x1="0%" y1="0%" x2="5%" y2="100%"><stop stop-color="#fff2b6"/><stop offset=".4" stop-color="#e7ae43"/><stop offset=".68" stop-color="#9b561a"/><stop offset="1" stop-color="#ffdd78"/></linearGradient>
+<linearGradient id="honed" x1="0%" y1="0%" x2="15%" y2="100%"><stop stop-color="#fff"/><stop offset=".33" stop-color="#95b5c8"/><stop offset=".49" stop-color="#fff"/><stop offset=".88" stop-color="#a6bfce"/><stop offset="1" stop-color="#536579"/></linearGradient>
+<g id="leatherGrip" stroke-linejoin="round">
+<rect x="-1.6" y="-5" width="3.2" height="11" rx="1" fill="#552f21" stroke="#251812" stroke-width=".8"/>
+<path d="M-1.4 -3l2.8 1m-2.8 1l2.8 1m-2.8 1l2.8 1m-2.8 1l2.8 1" stroke="#bd8649" stroke-width=".7"/>
+<circle cy="6.3" r="2.2" fill="url(#gilt)" stroke="#4f3218" stroke-width=".8"/>
+</g>
+<g id="straightSword" stroke-linejoin="round">
+<path d="M-2.65 -5L-1.85 -36L0 -44L1.85 -36L2.65 -5Z" fill="url(#honed)" stroke="#24334a" stroke-width="1.15"/>
+<path d="M0 -42L.2 -7L2 -6L1.35 -36Z" fill="#faffff"/>
+<path d="M-.7 -10L-.55 -35" stroke="#485d71" stroke-width=".75"/>
+<use href="#leatherGrip"/>
+<path d="M-7 -3L-7 -5.6Q0 -9 7 -5.6L7 -3L2 -4L0 -2L-2 -4Z" fill="url(#gilt)" stroke="#4a2b15" stroke-width=".9"/>
+<circle cy="-5" r="1.55" fill="#19445b" stroke="#ffe18c" stroke-width=".6"/>
+</g>
+<g id="cavalrySabre" stroke-linejoin="round">
+<path d="M-2.5 -5Q-2 -33 12 -46Q4 -32 2.6 -5Z" fill="url(#honed)" stroke="#253449" stroke-width="1.15"/>
+<path d="M.35 -6Q1 -30 10 -43Q3 -27 2 -6Z" fill="#fff"/>
+<path d="M-.95 -9Q-.1 -25 5.5 -36" fill="none" stroke="#496883" stroke-width=".8"/>
+<use href="#leatherGrip"/>
+<path d="M-6 -6Q-2 -4 4 -7C10 -5 7 7 0 6M2 -5Q8 -1 1 5" fill="none" stroke="#4f311c" stroke-width="3.2" stroke-linecap="round"/>
+<path d="M-6 -6Q-2 -4 4 -7C10 -5 7 7 0 6M2 -5Q8 -1 1 5" fill="none" stroke="url(#gilt)" stroke-width="1.95" stroke-linecap="round"/>
+</g>
+<g id="inf"><use href="#footBody"/><use href="#straightSword" transform="translate(-8.5 -24) rotate(43) scale(.58 .84)"/></g>
+<clipPath id="mountedHand"><path d="M-31 2V-50L-12 -54L-8 -54L-6 -56L-3 -56L-2 -63H31V2Z"/></clipPath>
+<g id="horse"><g clip-path="url(#mountedHand)"><svg x="-30" y="-66" width="60" height="67" viewBox="598 0 637 724"><use href="#sheet"/></svg></g><use href="#cavalrySabre" transform="translate(-11 -55) rotate(48) scale(.49 .61)"/></g>
 <g id="gun"><svg x="-35" y="-60" width="70" height="61" viewBox="1366 0 806 724"><use href="#sheet"/></svg></g>
 </defs>`
 let view=[0,0,1100,910],drag
@@ -83,7 +107,7 @@ function difficulty(){
  return `<div class="levelBox"><label for="difficulty">Bot zorluğu</label><select id="difficulty" onchange="preferredLevel=+this.value;$('levelInfo').textContent=levelInfo[preferredLevel]">${levels.map((name,i)=>'<option value="'+i+'" '+(preferredLevel===i?'selected':'')+'>'+name+'</option>').join('')}</select><div id="levelInfo" class="muted">${levelInfo[preferredLevel]}</div></div>`
 }
 function home(){
- panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.11</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
+ panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.12</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  ${difficulty()}<div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -165,13 +189,35 @@ function who(i){
  let q=s.players[i]
  return `<b style="color:${colors[i]}">${dot(colors[i])}${i+1}. ${esc(q.name)}${q.bot?' · '+levels[s.level]+' bot':i===me?' · Sen':''}</b>`
 }
+let noticeTimer
+try{$('turnSound').value=localStorage.getItem('ren-turnSound')||'all'}catch{}
+$('turnSound').onchange=()=>{
+ try{localStorage.setItem('ren-turnSound',$('turnSound').value)}catch{}
+ if($('turnSound').value!=='off')cue('turn')
+}
+function announceTurn(p){
+ const notice=$('turnNotice'),personal=p===me,setting=$('turnSound').value
+ clearTimeout(noticeTimer)
+ notice.style.setProperty('--player',colors[p])
+ notice.innerHTML='<small>'+(s.event?.op==='timeout'?'SÜRE DOLDU':'SIRA DEĞİŞTİ')+'</small><div>'+(personal?'Sıra sende!':'Sıra '+(p+1)+'. oyuncuda')+'</div><b>'+esc(s.players[p].name)+(s.players[p].bot?' · Bot':'')+'</b>'
+ notice.hidden=false
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+ notice.getAnimations().forEach(a=>a.cancel())
+ notice.animate([{opacity:0,transform:'translate(-50%,-10px)'},{opacity:1,transform:'translate(-50%,0)',offset:.13},{opacity:1,offset:.82},{opacity:0}],1700)
+ }
+ if(setting==='all'||(personal&&setting==='mine'))cue('turn')
+ noticeTimer=setTimeout(()=>notice.hidden=true,1700)
+}
 function status(message=''){
  let p=s.turn,bar=$('statusBar'),won=s.win!=null
  bar.hidden=false;$('simple').hidden=false
  bar.style.setProperty('--current',colors[p])
  bar.innerHTML=`<div class="turnTitle"><span>${won?'KAZANAN':p===me?'SIRA SENDE':'SIRA'}</span> ${who(p)} ${won?'':'<span id="countdown" role="timer" aria-live="off" title="Kalan tur süresi"></span>'}<span class="phaseNow">Tur ${s.round} · ${won?'Oyun bitti':phases[s.phase]}</span></div><div id="detail">${message||(won?'Tüm şehirler ele geçirildi.':p===me?['Bu tur +'+income(s,me)+' asker · '+own(s,me).length+' şehir','Komşu düşman şehirlerine saldırabilirsin.','Turu bitirene kadar asker taşıyabilirsin.'][s.phase]:['Takviye yapıyor','Saldırı aşamasında','Sevkiyat yapıyor'][s.phase])}</div>`
  updateClock()
+ document.title=won?'Sefer bitti · Ren Seferi':(p===me?'Sıra sende!':s.players[p].name+' oynuyor')+' · Ren Seferi'
+ if(won)$('turnNotice').hidden=true
  if(previousTurn!==p){
+ if(previousTurn>=0&&!won)announceTurn(p)
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)bar.animate([{backgroundColor:colors[p]+'33'},{backgroundColor:'#0b2027'}],{duration:950})
  previousTurn=p
  }
@@ -250,10 +296,7 @@ function slash(e,duration){
  <path d="M0 0 L8 5 L19 1" stroke="#263953" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
  <path d="M0 -2 L4 0 M15 0 L17 5" stroke="#e6b462" stroke-width="2.5"/>
  <g transform="translate(19 1)"><g class="blade">
- <path d="M0 5V-7" stroke="#502e20" stroke-width="3"/>
- <path d="M-1.8 -5 Q-3 -27 4 -43 Q2 -27 2 -5 Z" fill="#e8f3fa" stroke="#35435a" stroke-width=".9"/>
- <path d="M1 -6 Q0 -23 4 -43" fill="none" stroke="#fffff8" stroke-width="1.7"/>
- <path d="M-5 -5H5 Q8 3 1 4" stroke="#f1bf61" stroke-width="2" fill="none"/>
+ <use transform="scale(.78 1)" href="#${rider?'cavalrySabre':'straightSword'}"/>
  <circle r="2.8" fill="#e6c198" stroke="#483524"/>
  </g></g></g></g></g>
  <path class="trail" d="M-15 -100 Q69 -111 65 -22 Q62 -97 -15 -100" fill="#fff6ca" opacity="0"/>
@@ -350,13 +393,13 @@ function present(){
  let desc=''
  if(op==='hit')return
  march(e)
- if(op==='timeout'){desc=who(p)+' · Süre doldu. Sıra '+who(s.turn)+' oyuncusuna geçti.'}
+ if(op==='timeout'){desc=who(p)+' için süre doldu. Yeni sıra · '+who(s.turn)}
  else if(op==='grant'){
- desc=who(p)+' · '+M[i].name+' +'+n+' asker';cue('move');mark(i,'#ffed91')
+ desc=who(p)+' · '+M[i].name+(n>0?' +':' ')+n+' asker';cue('move');mark(i,n>0?'#ffed91':'#ff876e')
  }else if(op==='move'){desc=M[i].name+' → '+M[j].name+' · '+n+' asker';cue('move')}
  else if(op==='add'){desc=M[i].name+' · +'+n+' asker';cue('move')}
  else if(op==='card'){desc=kinds[i]+' seti · +'+rewards[i]+' asker';cue('card')}
- else {desc=phases[s.phase];if(!s.phase)cue('move')}
+ else {desc=phases[s.phase]}
  if(op!=='next')status(desc)
 }
 function march(m){
@@ -395,11 +438,25 @@ function action(){
  <button class="wide gold" style="margin-top:10px" onclick="act('${['add','hit','move'][f]}')">${['Yerleştir','Saldır','Gönder'][f]}</button>`:'<p>'+(!f&&!max?'Tüm askerler yerleşti.':h)+'</p>'}</div>
  <button class="wide ${!s.pool&&!ready?'gold':''}" ${s.pool?'disabled':''} onclick="act('next')">${['Saldırıya geç','Sevkiyata geç','Turu bitir'][f]}　→</button>`
 }
+let removing=false
+function setOperation(del){
+ removing=del
+ $('addTroops').setAttribute('aria-pressed',String(!del))
+ $('takeTroops').setAttribute('aria-pressed',String(del))
+ $('opHelp').textContent=del?'Askerler seçilen şehirden silinir. Şehirde en az 1 asker kalır.':'Seçilen şehre ek asker gelir. Tur takviyesinden düşmez.'
+ $('give').textContent=del?'Asker sil':'Asker ver'
+ $('give').className=del?'removeConfirm':'gold'
+ $('grantError').textContent='';$('amount').value=''
+ grantPreview()
+}
 function grantPreview(){
  const city=$('cityChoice').value,player=Number($('recipient').value),n=$('amount').valueAsNumber
  const valid=city!==''&&s.o[+city]===player&&s.win==null
- $('total').textContent=!valid?'Şehir el değiştirdi. Başka şehir seç.':locked?'Savaşın sonuçlanması bekleniyor…':M[+city].name+' · '+s.t[city]+(Number.isSafeInteger(n)&&n>0?' → '+(s.t[city]+n):'')+' asker'
- $('give').disabled=!valid||locked||!Number.isSafeInteger(n)||n<=0||!Number.isSafeInteger(s.t.reduce((v,t)=>v+t,n))
+ const total=s.t[city],limit=removing?total-1:Number.MAX_SAFE_INTEGER-s.t.reduce((v,t)=>v+t,0)
+ const ok=Number.isSafeInteger(n)&&n>0&&n<=limit
+ $('amount').max=String(limit)
+ $('total').textContent=!valid?'Şehir el değiştirdi. Başka şehir seç.':locked?'Savaşın sonuçlanması bekleniyor…':removing&&!limit?'Son asker silinemez. Başka bir şehir seç.':M[+city].name+' · '+total+(ok?' → '+(total+(removing?-n:n)):'')+' asker'+(removing?' · En fazla '+limit+' silinebilir':'')
+ $('give').disabled=!valid||locked||!ok
 }
 function cities(){
  const choice=$('cityChoice'),prev=choice.value
@@ -416,7 +473,7 @@ function openGrant(){
  $('cityChoice').replaceChildren()
  cities()
  if(a>=0)$('cityChoice').value=a
- grantPreview();$('grantBox').showModal();$('amount').focus()
+ setOperation(false);$('grantBox').showModal();$('amount').focus()
 }
 $('recipient').onchange=cities
 $('cityChoice').onchange=$('amount').oninput=()=>{$('grantError').textContent='';grantPreview()}
@@ -425,7 +482,7 @@ function timerPending(){return locked||s.win!=null}
 $('grantForm').onsubmit=async e=>{
  e.preventDefault()
  if(locked||me!==0||$('give').disabled||checkTime())return
- let m={op:'grant',player:+$('recipient').value,city:+$('cityChoice').value,n:$('amount').valueAsNumber,rev:s.rev}
+ let m={op:'grant',remove:removing,player:+$('recipient').value,city:+$('cityChoice').value,n:$('amount').valueAsNumber,rev:s.rev}
  if(online){
  if(busy){$('grantError').textContent='Oyun güncelleniyor. Tekrar dene.';return}
  $('give').disabled=true
@@ -442,7 +499,7 @@ function render(){
  let p=s.turn,r=s.roll,open=$('bonus')?.open??false
  let faces=z=>z.map(n=>'⚀⚁⚂⚃⚄⚅'[n-1]).join('')
  panel.innerHTML=`<div class="playerHead"><div><small>${online?'ODA '+auth.code:'TEK OYUNCU'}</small><h2>${dot(colors[me])}${esc(s.players[me].name)}</h2></div>
- ${!me&&s.win==null?`<button id="grantBtn" onclick="openGrant()" ${locked?'disabled':''}>+ Asker ver</button>`:''}</div>
+ ${!me&&s.win==null?`<button id="grantBtn" onclick="openGrant()" ${locked?'disabled':''}>Asker yönet</button>`:''}</div>
  <div class="tabs">${phases.map((v,i)=>'<span class="'+(s.phase===i?'on':'')+'">'+v+'</span>').join('')}</div>${action()}
  ${r?`<div class="action"><small>${M[r.a].name} → ${M[r.b].name}</small><div class="row dice"><span style="color:#ffaf89">${faces(r.x)}</span><span style="color:#9ed9ff">${faces(r.y)}</span></div><div class="muted">${r.count} atış · Kayıp −${r.loss[0]} / −${r.loss[1]}</div></div>`:''}
  ${s.log.length?'<p class="muted">'+esc(s.log[0])+'</p>':''}

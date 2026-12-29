@@ -45,13 +45,14 @@ function fight(x,y){
  return loss
 }
 function draw(rand=Math.random){return rand()<.25?Math.floor(rand()*3):-1}
-function grant(s,host,{player,city,n}){
+function grant(s,host,{player,city,n,remove=false}){
  if(host!==0||!s||s.win!=null||!Number.isInteger(player)||!s.players[player]||
     !Number.isInteger(city)||s.o[city]!==player||!Number.isSafeInteger(n)||n<1||
-    !Number.isSafeInteger(s.t.reduce((sum,v)=>sum+v,n)))return false
+    typeof remove!=='boolean'||(remove?n>=s.t[city]:!Number.isSafeInteger(s.t.reduce((sum,v)=>sum+v,n))))return false
+ if(remove)n=-n
  s.t[city]+=n
  s.event={op:'grant',p:player,a:city,n}
- s.log.unshift('Oda sahibi · '+s.players[player].name+' · '+M[city].name+' +'+n+' asker')
+ s.log.unshift('Oda sahibi · '+s.players[player].name+' · '+M[city].name+(n>0?' +':' ')+n+' asker')
  s.log.length=Math.min(s.log.length,6)
  s.rev++
  return true

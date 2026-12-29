@@ -110,3 +110,14 @@ test('Süre dolunca elenmiş oyuncu atlanır, takviye devretmez, kartlar kalır'
  s.win=0;assert(!expireTurn(s,s.deadline))
  }
 })
+test('Asker silme yalnızca oda sahibine açık, son asker korunur',()=>{
+ const {grant}=require('./public/rules')
+ let s=init([{}, {bot:true}]),city=s.o.indexOf(1),m={player:1,city,remove:true,n:4}
+ s.t[city]=5;s.turn=1
+ let pool=s.pool,deadline=s.deadline
+ assert(!grant(s,1,m))
+ for(let n of [-1,0,1.1,5,6])assert(!grant(s,0,{...m,n}))
+ assert(!grant(s,0,{...m,player:0}))
+ assert(grant(s,0,m));assert.equal(s.t[city],1);assert.equal(s.event.n,-4)
+ assert(!grant(s,0,{...m,n:1}));assert.equal(s.pool,pool);assert.equal(s.deadline,deadline);assert.equal(s.turn,1)
+})

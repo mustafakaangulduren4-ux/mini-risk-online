@@ -101,3 +101,11 @@ main{height:auto}aside{width:100%;padding:14px 16px}#sea{height:56dvh;min-height
 #statusBar:has(#countdown)::after{content:"";position:absolute;height:3px;left:0;bottom:0;background:var(--current);width:var(--remaining)}
 #statusBar:has(.urgent)::after{background:#ff937c}
 @media(max-width:520px){#countdown{font-size:14px;padding:4px;letter-spacing:0}.turnTitle>span:first-child{white-space:nowrap}.turnTitle{flex-wrap:wrap}.turnTitle>b{max-width:38%}}
+#turnNotice{position:absolute;top:23%;left:50%;transform:translateX(-50%);pointer-events:none;z-index:3;min-width:230px;max-width:90%;text-align:center;border-radius:12px;background:#0b2027f5;border:1px solid var(--player);border-top:4px solid var(--player);box-shadow:0 8px 30px #00151e66;padding:14px 24px;overflow-wrap:anywhere}
+#turnNotice div{font:25px Georgia,serif;margin:5px 0}
+#turnNotice b{color:var(--player)}
+#turnSound{width:auto;max-width:52%;padding:7px;font-size:13px}
+#operation button{flex:1}
+#addTroops[aria-pressed=true]{border-color:#e9c581;color:#ffda91;background:#473a27}
+#takeTroops[aria-pressed=true],.removeConfirm{background:#69372e;color:#fff2ec;border-color:#ed9985}
+#grantBox{max-height:92dvh;overflow:auto}
