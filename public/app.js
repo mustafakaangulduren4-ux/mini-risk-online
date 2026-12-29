@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),panel=$('panel'),board=$('board'),colors
 let s=null,me=0,a=-1,b=-1,online=false,auth={},version='',busy=false,timer,flash,roster=[],focusG=-1
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const dot=c=>'<i style="background:'+c+'"></i>'
-const unitsURL='units.webp'
+const terrainURL='terrain.webp',unitsURL='units.webp'
 let tactical=false
 const defs=`<defs>
 <image id="sheet" href="${unitsURL}" width="2172" height="724"/>
@@ -17,9 +17,9 @@ function switchMap(btn){
 }
 let view=[0,0,1100,910],drag
 function setView(){board.setAttribute('viewBox',view.join(' '));board.classList.toggle('closeup',view[2]<610)}
-function resetView(){if(active3)return world.home3();view=[0,0,1100,910];setView()}
+function resetView(){view=[0,0,1100,910];setView()}
 function point(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse())}
-function zoomBy(k,q){if(active3)return world.magnify(k);let [x,y,w,h]=view;q=q||{x:x+w/2,y:y+h/2};k=Math.min(w/210,Math.max(w/1100,k));view=[q.x+(x-q.x)/k,q.y+(y-q.y)/k,w/k,h/k];setView()}
+function zoomBy(k,q){let [x,y,w,h]=view;q=q||{x:x+w/2,y:y+h/2};k=Math.min(w/210,Math.max(w/1100,k));view=[q.x+(x-q.x)/k,q.y+(y-q.y)/k,w/k,h/k];setView()}
 board.onwheel=e=>{e.preventDefault();zoomBy(e.deltaY>0?.85:1.18,point(e))}
 board.onpointerdown=e=>{drag={q:point(e),i:e.target.dataset.i,x:e.clientX,y:e.clientY};board.setPointerCapture(e.pointerId)}
 board.onpointermove=e=>{
@@ -34,18 +34,7 @@ for(let d of M)for(let j=0;j<d.p.length;j++){
  let u=d.p[j],v=d.p[(j+1)%d.p.length]
  sides.set(u+'|'+v,d.g)
 }
-let active3=false,world
-function mode(on){
- active3=on
- $('world').hidden=!on;board.style.display=on?'none':'block'
- $('orbit').hidden=!on;$('viewMode').textContent=on?'2B':'3B'
- $('tip').textContent=''
- if(on){board.innerHTML=defs;world.fit()}
-}
-function toggleMode(){mode(!active3);paint()}
 function paint(){
- if(active3)return world.update()
-
  let T=targets(),polys='',edge='',figs='',base=''
  for(let d of M){
  let i=d.id,c=s?colors[s.o[i]]:regions[d.g],sel=a===i||b===i,h=T.includes(i),dim=focusG>=0?d.g!==focusG:a>=0&&s.phase&&!sel&&!h
@@ -61,7 +50,8 @@ function paint(){
  let x=d.x,y=d.y*.87
  figs+=`<g transform="translate(${x} ${y})" opacity="${dim?.48:1}">
  <g transform="translate(0 6) scale(${scale})">
- <ellipse rx="22" ry="7" fill="#171309" opacity=".28"/>
+ <ellipse rx="22" ry="7" fill="#171309" opacity=".72"/>
+ <ellipse rx="20" ry="5" fill="#373121" stroke="${c}" stroke-width="3"/>
  <use class="mini" href="#${unit}"/>
  </g>
  ${s?`<rect x="-18" y="3" width="36" height="24" rx="8" fill="${c}" stroke="#161b20" stroke-width="2.5"/><text y="21" font-size="18" font-weight="800" fill="#0d1921">${n}</text>`:''}
@@ -71,13 +61,14 @@ function paint(){
  board.innerHTML=defs+`<g transform="translate(75 15)" stroke-linejoin="round" text-anchor="middle"><g fill="#e2d4ab" opacity=".65" font-family="Georgia" letter-spacing="5"><text x="130" y="85">KUZEY DENİZİ</text><text x="780" y="37">BALTIK</text><g transform="translate(875 735)"><circle r="54" fill="none" stroke="#ddcb99"/><circle r="45" fill="none" stroke="#ddcb99" stroke-dasharray="2 5"/><text y="-65">K</text>${[0,90,180,270].map(t=>'<path transform="rotate('+t+')" d="M0 -58L11 0H-11Z M0 -43L0 0H7Z" fill-rule="evenodd"/>').join('')}</g></g>
  <path d="M218 144Q237 95 305 63" fill="none" stroke="#fff4ce" stroke-width="4" stroke-dasharray="5 7"/>
  <g pointer-events="none" fill="#654830" stroke="#33291e" stroke-width="6" transform="translate(0 11)">${base}</g><g pointer-events="none" fill="#f0d8a1" stroke="#d4ae70" stroke-width="6" transform="translate(0 5)">${base}</g>
- <g fill="#88ae68" pointer-events="none">${base}</g>
+ <clipPath id="land">${base}</clipPath>
+ <image href="${terrainURL}" pointer-events="none" x="7" y="14" width="939" height="847" preserveAspectRatio="none" clip-path="url(#land)"/>
  ${polys}<g pointer-events="none"><path d="${edge}" stroke="#302923" stroke-width="5"/><path d="${edge}" stroke="#ffe1a3" stroke-width="1.9"/>${figs}</g></g>`
 }
 
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(flash);flash=setTimeout(()=>$('toast').hidden=true,3400)}
 function home(){
- panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.5</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Kamerayı sağ tuşla döndür, tekerlekle yaklaş.</p></div>
+ panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.3</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Ordunu kur ve Almanya’yı tek sancakta birleştir.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  <div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -152,7 +143,7 @@ function present(){
  reportTimer=setTimeout(()=>r.hidden=true,op==='hit'?2900:1600)
  if(op==='hit')document.querySelector('.dice')?.animate([{transform:'translateY(-6px)',opacity:.15},{transform:'translateY(0)',opacity:1}],{duration:260,iterations:3})
 }
-function march(m){if(active3)return world.move(m);
+function march(m){
  if(!['hit','move'].includes(m.op))return
  let u=M[m.a],v=M[m.b],dx=v.x-u.x,dy=(v.y-u.y)*.87
  let svg=document.createElementNS('http://www.w3.org/2000/svg','g')
@@ -205,8 +196,6 @@ function render(){
  ${online&&!me&&p&&!s.players[p].bot?'<button onclick="request({op:&#39;auto&#39;,i:s.turn})">Kopan oyuncuyu bota devret</button>':''}`
  if(!online&&s.win==null&&s.players[p].bot)timer=setTimeout(()=>{bot(s);render();present()},s.event?.op==='hit'?3400:1950)
 }
-try{world=buildWorld();mode(true)}
-catch(err){console.error(err);mode(false);$('viewMode').disabled=true;$('viewMode').textContent='WebGL kapalı · 2B'}
 home()
 if(location.protocol!=='file:'&&sessionStorage.ren){auth=JSON.parse(sessionStorage.ren);request({op:'poll'})}
 
