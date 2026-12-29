@@ -27,3 +27,6 @@ h1{font-size:46px;margin:10px 0}h2{margin:9px 0;font-size:27px}p{line-height:1.5
 #detail{margin-top:5px;font-size:15px;min-height:22px}
 .currentPlayer{border-left:4px solid var(--owner);background:#ffffff12;padding:8px;border-radius:4px}
 @media(max-width:760px){#statusBar{padding:6px 8px}.turnTitle{font-size:14px;gap:6px}.turnTitle>span:first-child,.phaseNow{font-size:10px}#detail{font-size:12px}#sea{height:61dvh}.turnTitle b{overflow-wrap:anywhere}}
+#grantBox{width:390px;padding:24px}#grantBox label{display:block;margin:12px 0 5px;color:#d5e4df}
+#total{margin:15px 0;color:#f5d18e}#grantError{color:#ffafa2;font-size:14px}
+#grantBtn{color:#f4d395;border-color:#947f55}

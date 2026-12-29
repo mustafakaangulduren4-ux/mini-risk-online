@@ -49,7 +49,7 @@ function paint(){
  <ellipse rx="22" ry="7" fill="#171309" opacity=".28"/>
  <use class="mini" href="#${unit}"/>
  </g>
- ${s?`<rect x="-18" y="3" width="36" height="24" rx="8" fill="${c}" stroke="#161b20" stroke-width="2.5"/><text y="21" font-size="18" font-weight="800" fill="#0d1921">${n}</text>`:''}
+ ${s?`<rect x="-18" y="3" width="36" height="24" rx="8" fill="${c}" stroke="#161b20" stroke-width="2.5"/><text y="21" font-size="${n>=1000?11:18}" ${n>=100?'textLength="30" lengthAdjust="spacingAndGlyphs"':''} font-weight="800" fill="#0d1921">${n}</text>`:''}
  <text class="place" y="${s?39:21}" font-family="Georgia" fill="#ffefd7" stroke="#111918" stroke-width="3" paint-order="stroke" font-size="11">${d.name}</text>
  </g>`
  }
@@ -62,7 +62,7 @@ function paint(){
 
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(flash);flash=setTimeout(()=>$('toast').hidden=true,3400)}
 function home(){
- panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.6</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Haritayı sürükle, tekerlekle yaklaş.</p></div>
+ panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.7</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Haritayı sürükle, tekerlekle yaklaş.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  <div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -84,13 +84,13 @@ async function request(m){
  try{
  let res=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...auth,...m,version}),signal:AbortSignal.timeout(6000)})
  let data=await res.json()
- if(data.error){toast(data.error);if(m.op==='poll'){online=false;sessionStorage.removeItem('ren');if(!s)home()}return}
+ if(data.error){if(m.op==='grant')$('grantError').textContent=data.error;else toast(data.error);if(m.op==='poll'){online=false;sessionStorage.removeItem('ren');if(!s)home()}return}
  if(data.same)return
  online=true;auth={code:data.code,key:data.key};sessionStorage.ren=JSON.stringify(auth);version=data.version;me=data.me;roster=data.players
  $('room').textContent='ODA　'+auth.code;$('exitBtn').hidden=false
- if(data.s){s=data.s;if(m.op!=='auto')a=b=-1;dispatchEventStep()}
+ if(data.s){if(m.op==='grant')$('grantBox').close();s=data.s;if(m.op!=='auto')a=b=-1;dispatchEventStep()}
  else lobby(m.bots??+($('bots')?.value||0))
- }catch{toast('Sunucuya ulaşılamadı. Bağlantını kontrol et.')}finally{busy=false}
+ }catch{if(m.op==='grant')$('grantError').textContent='Bağlantı kesildi. Tekrar vermeden önce günlüğü kontrol et.';else toast('Sunucuya ulaşılamadı. Bağlantını kontrol et.')}finally{busy=false}
 }
 setInterval(()=>{if(online&&!locked)request({op:'poll'})},800)
 function leave(){if(confirm('Oyundan çıkılsın mı?')){sessionStorage.removeItem('ren');location.reload()}}
@@ -188,7 +188,9 @@ function present(){
  let desc=''
  if(op==='hit')return
  march(e)
- if(op==='move'){desc=M[i].name+' → '+M[j].name+' · '+n+' asker';cue('move')}
+ if(op==='grant'){
+ desc=who(p)+' · '+M[i].name+' +'+n+' asker';cue('move');mark(i,'#ffed91')
+ }else if(op==='move'){desc=M[i].name+' → '+M[j].name+' · '+n+' asker';cue('move')}
  else if(op==='add'){desc=M[i].name+' · +'+n+' asker';cue('move')}
  else if(op==='card'){desc=kinds[i]+' seti · +'+rewards[i]+' asker';cue('card')}
  else {desc=phases[s.phase];if(!s.phase)cue('move')}
@@ -230,11 +232,54 @@ function action(){
  <button class="wide gold" style="margin-top:10px" onclick="act('${['add','hit','move'][f]}')">${['Yerleştir','Saldır','Gönder'][f]}</button>`:'<p>'+(!f&&!max?'Tüm askerler yerleşti.':h)+'</p>'}</div>
  <button class="wide ${!s.pool&&!ready?'gold':''}" ${s.pool?'disabled':''} onclick="act('next')">${['Saldırıya geç','Sevkiyata geç','Turu bitir'][f]}　→</button>`
 }
+function grantPreview(){
+ const city=$('cityChoice').value,player=Number($('recipient').value),n=$('amount').valueAsNumber
+ const valid=city!==''&&s.o[+city]===player&&s.win==null
+ $('total').textContent=!valid?'Şehir el değiştirdi. Başka şehir seç.':locked?'Savaşın sonuçlanması bekleniyor…':M[+city].name+' · '+s.t[city]+(Number.isSafeInteger(n)&&n>0?' → '+(s.t[city]+n):'')+' asker'
+ $('give').disabled=!valid||locked||!Number.isSafeInteger(n)||n<=0||!Number.isSafeInteger(s.t.reduce((v,t)=>v+t,n))
+}
+function cities(){
+ const choice=$('cityChoice'),prev=choice.value
+ choice.replaceChildren(...own(s,+$('recipient').value).sort((x,y)=>x.name.localeCompare(y.name,'de')).map(d=>new Option(d.name+' ('+s.t[d.id]+')',d.id)))
+ if(prev!==''&&s.o[+prev]===+$('recipient').value)choice.value=prev
+ grantPreview()
+}
+function openGrant(){
+ if(me!==0||locked||s.win!=null)return
+ clearTimeout(timer)
+ $('grantError').textContent='';$('amount').value=''
+ $('recipient').replaceChildren(...s.players.map((q,i)=>new Option((i+1)+'. '+q.name+(i===me?' (sen)':q.bot?' (bot)':''),i)).filter(opt=>s.o.includes(+opt.value)))
+ $('recipient').value=String(a>=0?s.o[a]:s.o.includes(me)?me:s.turn)
+ $('cityChoice').replaceChildren()
+ cities()
+ if(a>=0)$('cityChoice').value=a
+ grantPreview();$('grantBox').showModal();$('amount').focus()
+}
+$('recipient').onchange=cities
+$('cityChoice').onchange=$('amount').oninput=()=>{$('grantError').textContent='';grantPreview()}
+$('grantBox').onclose=()=>{if(!online&&s.players[s.turn].bot&&!timerPending())render()}
+function timerPending(){return locked||s.win!=null}
+$('grantForm').onsubmit=async e=>{
+ e.preventDefault()
+ if(locked||me!==0||$('give').disabled)return
+ let m={op:'grant',player:+$('recipient').value,city:+$('cityChoice').value,n:$('amount').valueAsNumber,rev:s.rev}
+ if(online){
+ if(busy){$('grantError').textContent='Oyun güncelleniyor. Tekrar dene.';return}
+ $('give').disabled=true
+ await request(m)
+ if($('grantBox').open)grantPreview()
+ }else if(grant(s,me,m)){
+ $('grantBox').close();a=b=-1;dispatchEventStep()
+ }
+}
 function render(){
+ if($('grantBox').open)grantPreview()
+
  clearTimeout(timer);focusG=-1;$('exitBtn').hidden=false;paint();status()
  let p=s.turn,r=s.roll,open=$('bonus')?.open??true
  let faces=z=>z.map(n=>'⚀⚁⚂⚃⚄⚅'[n-1]).join('')
  panel.innerHTML=`<small>TUR ${s.round}　 /　 ${online?'ODA '+auth.code:'TEK OYUNCU'}</small>
+ ${!me&&s.win==null?`<button id="grantBtn" style="float:right;margin-top:6px" onclick="openGrant()" ${locked?'disabled':''}>+ Asker ver</button>`:''}
  <h2>${dot(colors[p])}${p===me?'Sıra sende':esc(s.players[p].name)}</h2>
  <div class="tabs">${phases.map((v,i)=>'<span class="'+(s.phase===i?'on':'')+'">'+v+'</span>').join('')}</div>${action()}
  ${r?`<div class="action"><small>${M[r.a].name} → ${M[r.b].name}</small><div class="row dice"><span style="color:#ffaf89">${faces(r.x)}</span><span style="color:#9ed9ff">${faces(r.y)}</span></div><div class="muted">${r.count} atış · Kayıp −${r.loss[0]} / −${r.loss[1]}</div></div>`:''}

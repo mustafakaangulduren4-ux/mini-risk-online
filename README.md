@@ -1,8 +1,8 @@
-# Ren Seferi 0.6
+# Ren Seferi 0.7
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.6.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.7.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -33,3 +33,7 @@ Ses menüsünde müzik ve efektleri ayrı ayarlayabilirsin. Müzik ilk etkileşi
 Harita 2B açılır. Fareyle sürükle, tekerlekle yaklaş ve ⛶ ile haritayı ortala. Yaklaşınca şehir adları görünür. Şehir adları yaklaşık konumları temsil eder.
 
 Üst şeritte sıra sahibi, oyuncu numarası, tur ve aşama görünür. Önce saldıran ve savunan şehirler vurgulanır. Başarılı saldırıda eski renk 1,65 saniye korunur, ardından 1,7 saniyede yeni renge geçilir. Animasyon ve sonuç gösterimi toplam 4,3 saniye sürer. Kazanılan kart bundan sonra açılır.
+
+## Asker ver
+
+Oda sahibi maç sırasında sol paneldeki + Asker ver düğmesinden kendisine, arkadaşlarına veya botlara asker ekleyebilir. Oyuncuyu, ona ait şehri ve pozitif tam sayı olarak miktarı seç. Önizlemede yeni toplamı kontrol edip Asker ver düğmesine bas. Savaş animasyonu sırasında düğme geçici olarak kapanır. Tur sırası ve mevcut takviye hakkı değişmez. Her işlem sefer günlüğünde görünür. Tek oyunculu oyunda yetki sendedir.

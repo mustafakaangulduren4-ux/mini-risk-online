@@ -49,3 +49,14 @@ test('2–6 oyuncu, eşit güç ve bot turları',()=>{
  for(let i=0;i<500&&s.win==null;i++){assert(bot(s));assert(s.t.every(t=>t>=1))}
  }
 })
+test('Asker verme yetkisi, hedef ve miktar denetimi',()=>{
+ const {grant}=require('./public/rules')
+ let s=init([{},{}]),city=s.o.indexOf(1),n=s.t[city],pool=s.pool,m={player:1,city,n:125}
+ s.turn=1
+ assert(!grant(s,1,m))
+ assert(!grant(s,0,{...m,player:0}))
+ for(let bad of [0,-1,1.5,'2',Infinity,Number.MAX_SAFE_INTEGER])assert(!grant(s,0,{...m,n:bad}))
+ assert(grant(s,0,m));assert.equal(s.t[city],n+125);assert.equal(s.pool,pool);assert.equal(s.turn,1)
+ assert.equal(s.event.op,'grant')
+ s.win=1;assert(!grant(s,0,m))
+})

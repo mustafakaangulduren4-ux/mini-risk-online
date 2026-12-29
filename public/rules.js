@@ -29,6 +29,17 @@ function fight(x,y){
  return loss
 }
 function draw(rand=Math.random){return rand()<.25?Math.floor(rand()*3):-1}
+function grant(s,host,{player,city,n}){
+ if(host!==0||!s||s.win!=null||!Number.isInteger(player)||!s.players[player]||
+    !Number.isInteger(city)||s.o[city]!==player||!Number.isSafeInteger(n)||n<1||
+    !Number.isSafeInteger(s.t.reduce((sum,v)=>sum+v,n)))return false
+ s.t[city]+=n
+ s.event={op:'grant',p:player,a:city,n}
+ s.log.unshift('Oda sahibi · '+s.players[player].name+' · '+M[city].name+' +'+n+' asker')
+ s.log.length=Math.min(s.log.length,6)
+ s.rev++
+ return true
+}
 function play(s,m){
  let {op,a,b,n,mode}=m,p=s.turn,t=s.t,o=s.o,f=s.phase
  if(s.win!=null)return false
@@ -91,5 +102,5 @@ function bot(s){
  }
  return play(s,{op:'next'})
 }
-if(typeof module!=='undefined')module.exports={init,play,bot,M,R,connected,draw,fight,income}
+if(typeof module!=='undefined')module.exports={grant,init,play,bot,M,R,connected,draw,fight,income}
 
