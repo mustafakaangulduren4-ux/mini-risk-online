@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),panel=$('panel'),board=$('board'),colors
 let s=null,me=0,a=-1,b=-1,online=false,auth={},version='',busy=false,timer,flash,roster=[],focusG=-1
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const dot=c=>'<i style="background:'+c+'"></i>'
-const terrainURL='terrain.webp',unitsURL='units.webp'
+const unitsURL='units.webp'
 let tactical=false
 const defs=`<defs>
 <image id="sheet" href="${unitsURL}" width="2172" height="724"/>
@@ -61,8 +61,7 @@ function paint(){
  let x=d.x,y=d.y*.87
  figs+=`<g transform="translate(${x} ${y})" opacity="${dim?.48:1}">
  <g transform="translate(0 6) scale(${scale})">
- <ellipse rx="22" ry="7" fill="#171309" opacity=".72"/>
- <ellipse rx="20" ry="5" fill="#373121" stroke="${c}" stroke-width="3"/>
+ <ellipse rx="22" ry="7" fill="#171309" opacity=".28"/>
  <use class="mini" href="#${unit}"/>
  </g>
  ${s?`<rect x="-18" y="3" width="36" height="24" rx="8" fill="${c}" stroke="#161b20" stroke-width="2.5"/><text y="21" font-size="18" font-weight="800" fill="#0d1921">${n}</text>`:''}
@@ -72,14 +71,13 @@ function paint(){
  board.innerHTML=defs+`<g transform="translate(75 15)" stroke-linejoin="round" text-anchor="middle"><g fill="#e2d4ab" opacity=".65" font-family="Georgia" letter-spacing="5"><text x="130" y="85">KUZEY DENİZİ</text><text x="780" y="37">BALTIK</text><g transform="translate(875 735)"><circle r="54" fill="none" stroke="#ddcb99"/><circle r="45" fill="none" stroke="#ddcb99" stroke-dasharray="2 5"/><text y="-65">K</text>${[0,90,180,270].map(t=>'<path transform="rotate('+t+')" d="M0 -58L11 0H-11Z M0 -43L0 0H7Z" fill-rule="evenodd"/>').join('')}</g></g>
  <path d="M218 144Q237 95 305 63" fill="none" stroke="#fff4ce" stroke-width="4" stroke-dasharray="5 7"/>
  <g pointer-events="none" fill="#654830" stroke="#33291e" stroke-width="6" transform="translate(0 11)">${base}</g><g pointer-events="none" fill="#f0d8a1" stroke="#d4ae70" stroke-width="6" transform="translate(0 5)">${base}</g>
- <clipPath id="land">${base}</clipPath>
- <image href="${terrainURL}" pointer-events="none" x="7" y="14" width="939" height="847" preserveAspectRatio="none" clip-path="url(#land)"/>
+ <g fill="#88ae68" pointer-events="none">${base}</g>
  ${polys}<g pointer-events="none"><path d="${edge}" stroke="#302923" stroke-width="5"/><path d="${edge}" stroke="#ffe1a3" stroke-width="1.9"/>${figs}</g></g>`
 }
 
 function toast(msg){$('toast').hidden=false;$('toast').textContent=msg;clearTimeout(flash);flash=setTimeout(()=>$('toast').hidden=true,3400)}
 function home(){
- panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.4</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Kamerayı sağ tuşla döndür, tekerlekle yaklaş.</p></div>
+ panel.innerHTML=`<div class="entry"><small>TAKTİK STRATEJİ　 /　 0.5</small><h1>Ren Seferi</h1><p>9 bölge, 47 şehir. Kamerayı sağ tuşla döndür, tekerlekle yaklaş.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  <div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
