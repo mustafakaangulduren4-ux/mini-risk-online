@@ -1,8 +1,8 @@
-# Ren Seferi 0.3
+# Ren Seferi 0.6
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.3.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.6.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -24,8 +24,12 @@ Sevkiyat sınırsızdır. Tüm hamlelerde kaynakta en az bir asker kalır. Kazan
 
 Tur başında şehir sayısının üçte biri aşağı yuvarlanır, en az 3 asker gelir. Tam bölgelerin bonusu buna eklenir. Sol paneldeki gelir başlığı altında şehirler ve bölgeler ayrı ayrı gösterilir. Bölgeyi kaybedersen sonraki turda bonus alamazsın.
 
-Her şehir fethinde %20 olasılıkla bir kart kazanırsın. Üç tür eşit olasılıklıdır. Takviye aşamasında aynı türden üç kart biriktirdiğinde ilgili düğme açılır. Piyade +4, süvari +6, topçu +8 asker verir. Kartlar tek tek kullanılamaz. Oyun başlangıcında ve sevkiyatta kart verilmez.
+Her şehir fethinde %25 olasılıkla bir kart kazanırsın. Üç tür eşit olasılıklıdır. Takviye aşamasında aynı türden üç kart biriktirdiğinde ilgili düğme açılır. Piyade +4, süvari +6, topçu +8 asker verir. Kartlar tek tek kullanılamaz. Oyun başlangıcında ve sevkiyatta kart verilmez.
 
-Ses menüsünde müzik ve efektleri ayrı ayarlayabilirsin. Müzik ilk etkileşimle başlar. Ayarlar tarayıcıda saklanır. Saldırıdan sonra botlar 3,4 saniye, diğer hamlelerden sonra yaklaşık 2 saniye bekler.
+Ses menüsünde müzik ve efektleri ayrı ayarlayabilirsin. Müzik ilk etkileşimle başlar. Ayarlar tarayıcıda saklanır. Saldırıdan sonra botlar 5,4 saniye, diğer hamlelerden sonra yaklaşık 2 saniye bekler.
 
-Görseldeki sınırlar elle çizildi. Şehir adları yaklaşık konumları temsil eder. Arazi, gerçek coğrafyayı temsilen çizilmiştir. Figürler iki boyutlu, gölgeli minyatürlerdir. Yakınlaştırınca şehir isimleri görünür. Sağ alttan Siyasi ve Arazi görünümleri arasında geçiş yapabilirsin. Haritayı public/map.js, kuralları public/rules.js, arayüzü public/app.js ve public/style.css üzerinden değiştirebilirsin.
+## Harita ve sıra
+
+Harita 2B açılır. Fareyle sürükle, tekerlekle yaklaş ve ⛶ ile haritayı ortala. Yaklaşınca şehir adları görünür. Şehir adları yaklaşık konumları temsil eder.
+
+Üst şeritte sıra sahibi, oyuncu numarası, tur ve aşama görünür. Önce saldıran ve savunan şehirler vurgulanır. Başarılı saldırıda eski renk 1,65 saniye korunur, ardından 1,7 saniyede yeni renge geçilir. Animasyon ve sonuç gösterimi toplam 4,3 saniye sürer. Kazanılan kart bundan sonra açılır.

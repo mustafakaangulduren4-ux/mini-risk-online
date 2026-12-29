@@ -28,7 +28,7 @@ function fight(x,y){
  for(let i=0;i<Math.min(x.length,y.length);i++)loss[+(x[i]>y[i])]++
  return loss
 }
-function draw(rand=Math.random){return rand()<.2?Math.floor(rand()*3):-1}
+function draw(rand=Math.random){return rand()<.25?Math.floor(rand()*3):-1}
 function play(s,m){
  let {op,a,b,n,mode}=m,p=s.turn,t=s.t,o=s.o,f=s.phase
  if(s.win!=null)return false
@@ -51,7 +51,7 @@ function play(s,m){
  else if(op==='move'&&f===2&&valid(b)&&n<t[a]&&connected(s,a).includes(b)){
  s.moved=true;t[a]-=n;t[b]+=n;note(M[a].name+' → '+M[b].name+' +'+n)
  }else if(op==='hit'&&f===1&&M[a].n.includes(b)&&!valid(b)&&n<t[a]){
- let left=n,def=t[b],count=0
+ event.defender=o[b];event.before=[t[a],t[b]];let left=n,def=t[b],count=0
  do{
  let x=dice(Math.min(left,[1,2,3].includes(mode)?mode:3)),y=dice(Math.min(2,t[b]))
  let [u,v]=fight(x,y);left-=u;t[a]-=u;t[b]-=v
