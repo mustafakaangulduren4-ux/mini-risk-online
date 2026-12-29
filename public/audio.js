@@ -1,10 +1,21 @@
 const tracks={},playing=new Set()
-for(let id of ['march','dice','move','gun','card']){
+for(let id of ['march','march2','dice','move','gun','card']){
  tracks[id]=new Audio(id+'.mp3')
  tracks[id].preload='auto'
 }
-const musicTrack=tracks.march
-musicTrack.loop=true
+const playlist=[tracks.march,tracks.march2],names=['Ren Yürüyüşü','Şafak Nöbeti']
+let song=0,musicTrack=playlist[0]
+function switchSong(){
+ musicTrack.pause()
+ song=(song+1)%playlist.length
+ musicTrack=playlist[song]
+ musicTrack.currentTime=0
+ musicTrack.volume=volume('music')
+ document.getElementById('songName').textContent=names[song]
+ startMusic()
+}
+for(const track of playlist)track.onended=()=>{if(track===musicTrack)switchSong()}
+
 function volume(id){return +document.getElementById(id).value/100}
 function startMusic(){
  if(volume('music')&&musicTrack.paused)musicTrack.play().catch(()=>{})
@@ -12,7 +23,8 @@ function startMusic(){
 function cue(id){
  if(!volume('effects'))return
  const fx=tracks[id].cloneNode()
- fx.volume=volume('effects')
+ fx.gain=id==='gun'?.58:id==='dice'?.72:1
+ fx.volume=volume('effects')*fx.gain
  playing.add(fx)
  fx.onended=()=>playing.delete(fx)
  fx.play().catch(()=>playing.delete(fx))
@@ -23,7 +35,7 @@ function adjust(id){
  if(id==='music'){
  musicTrack.volume=level
  if(!level)musicTrack.pause()
- }else for(let fx of playing)fx.volume=level
+ }else for(let fx of playing)fx.volume=level*fx.gain
  try{localStorage.setItem('ren-'+id,String(Math.round(level*100)))}catch{}
 }
 function muteAll(){

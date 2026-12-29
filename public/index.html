@@ -1,7 +1,7 @@
 <!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ren Seferi</title><link rel="stylesheet" href="style.css">
-<header><strong>♜　REN SEFERİ</strong><span id="room">ALMANYA　 /　 01</span><div><button onclick="showRegions()">Bölgeler</button> <button onclick="soundPanel.showModal()">♫ Ses</button> <button onclick="guide.showModal()">Kurallar</button> <button id="exitBtn" hidden onclick="leave()">Çık</button></div></header>
+<header><strong><svg viewBox="0 0 40 46" aria-hidden="true"><path d="M3 4Q20 9 20 2Q25 8 37 4V23Q37 34 20 43Q3 34 3 23Z" fill="#224550" stroke="#e4bc7c" stroke-width="2"/><path fill="#edcc91" d="M10 13h4v4h4v-4h4v4h4v-4h4v8l-3 2v6h2v3H11v-3h2v-6l-3-2Z"/><path d="M18 32v-6a2 2 0 0 1 4 0v6" fill="#173339"/></svg>REN SEFERİ</strong><span id="room">ALMANYA</span><div><button onclick="showRegions()">Bölgeler</button> <button onclick="soundPanel.showModal()">♫ Ses</button> <button onclick="guide.showModal()">Kurallar</button> <button id="exitBtn" hidden onclick="leave()">Çık</button></div></header>
 <main><section id="sea"><div id="statusBar" hidden aria-live="polite"></div><svg id="board" viewBox="0 0 1100 910"></svg>
-<div class="zoom"><button onclick="zoomBy(1.3)">＋</button><button onclick="zoomBy(.77)">−</button><button onclick="resetView()">⛶</button></div><div id="report" hidden></div><div id="tip"></div></section>
+<div class="zoom"><button id="simple" hidden onclick="toggleUnits()" aria-pressed="false">Sadece sayılar</button><button aria-label="Yaklaş" onclick="zoomBy(1.3)">＋</button><button aria-label="Uzaklaş" onclick="zoomBy(.77)">−</button><button aria-label="Ortala" onclick="resetView()">⛶</button></div><div id="report" hidden></div><div id="tip"></div></section>
 <aside id="panel"></aside></main><div id="toast" hidden></div>
 <dialog id="grantBox">
 <form id="grantForm">
@@ -15,14 +15,15 @@
 </form></dialog>
 <dialog id="guide"><button style="float:right" onclick="guide.close()">Kapat</button><h2>Sefer rehberi</h2>
 <p>47 şehri ele geçir. Renkler orduları, kalın çizgiler bölgeleri gösterir. Kesikli hat deniz geçididir. Haritayı sürükle, tekerlekle yakınlaştır. ⛶ ile ortala.</p>
-<b>1　Takviye</b><p>Şehir sayının üçte biri (aşağı yuvarlanır, en az 3) ve elinde tuttuğun tam bölgelerin bonusu gelir. Askerleri istediğin gibi bölüştür.</p>
-<b>2　Saldırı</b><p>Kendi şehrini ve komşu hedefi seç. Bir asker geride kalır. Tek atışta 1–3 zar seç veya sonuçlanana kadar otomatik at. Savunma en çok iki zar atar. Büyükten küçüğe eşleştirilen zarlarda düşük atan bir asker kaybeder. Eşitlik savunanındır. Fetihte gönderdiğin kuvvetten sağ kalanlar hedefe geçer.</p>
-<b>3　Sevkiyat</b><p>Kendi şehirlerin üzerinden ulaşabildiğin yerlere tekrar tekrar asker gönder. Bitirene kadar sıra sende.</p>
-<b>Şehir kartları</b><p>Her şehir fethinde %25 ihtimalle bir kart kazanırsın. Piyade, süvari ve topçu eşit olasılıklıdır. Takviyede aynı türden üç kartı birlikte kullan. Piyade +4, süvari +6, topçu +8 asker verir. Karışık set yoktur. Figürler şehirdeki asker sayısını temsil eder (1–3, 4–6, 7 ve üzeri).</p></dialog>
+<b>Tur süresi</b><p>Takviye, saldırı ve sevkiyat için toplam 60 saniyen var. Süre bitince sıra otomatik geçer ve yerleştirilmemiş takviyeler silinir. Kazandığın kartlar kalır.</p><b>1　Takviye</b><p>Şehir sayının üçte biri (aşağı yuvarlanır, en az 3) ve elinde tuttuğun tam bölgelerin bonusu gelir. Askerleri istediğin gibi bölüştür.</p>
+<b>2　Saldırı</b><p>Kendi şehrini ve komşu hedefi seç. Bir asker geride kalır. Piyade kılıçla, süvari at üstünde saldırır. En az 7 askerli şehirler top atışı yapar. Tek atışta 1–3 zar seç veya sonuçlanana kadar otomatik at. Savunma en çok iki zar atar. Büyükten küçüğe eşleştirilen zarlarda düşük atan bir asker kaybeder. Eşitlik savunanındır. Fetihte gönderdiğin kuvvetten sağ kalanlar hedefe geçer.</p>
+<b>3　Sevkiyat</b><p>Kendi şehirlerin üzerinden ulaşabildiğin yerlere tekrar tekrar asker gönder. Süre bitmeden turu kendin de bitirebilirsin.</p>
+<b>Şehir kartları</b><p>Bota saldırdığında şehri alamasan bile %25 kart şansın var. Otomatik savaş tek çekiliş sayılır. İnsan oyunculara karşı yalnızca fetihte %25 kart şansın olur. Piyade, süvari ve topçu eşit olasılıklıdır. Takviyede aynı türden üç kartı birlikte kullan. Piyade +4, süvari +6, topçu +8 asker verir. Karışık set yoktur. Figürler şehirdeki asker sayısını temsil eder (1–3, 4–6, 7 ve üzeri).</p></dialog>
 <dialog id="regionsPanel" style="width:370px"></dialog><dialog id="soundPanel"><button onclick="soundPanel.close()" style="float:right">Kapat</button><h2>Ses ayarları</h2>
 <label class="row" for="music">Savaş müziği <b id="musicPct"></b></label><input type="range" id="music" min="0" max="100">
+<div class="row"><span id="songName" class="muted">Ren Yürüyüşü</span><button onclick="switchSong()">Sonraki parça</button></div>
 <label class="row" for="effects">Ses efektleri <b id="effectsPct"></b></label><input type="range" id="effects" min="0" max="100">
-<div class="row"><button onclick="cue('dice')">Zarı dene</button><button onclick="muteAll()">Tümünü sustur</button></div></dialog>
+<div class="row"><button onclick="cue('dice')">Zar</button><button onclick="cue('gun')">Top</button><button onclick="muteAll()">Tümünü sustur</button></div></dialog>
 <dialog id="prize"></dialog>
 <script src="audio.js"></script>
 <script src="map.js"></script><script src="rules.js"></script><script src="app.js"></script></html>

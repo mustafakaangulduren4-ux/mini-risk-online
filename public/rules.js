@@ -11,8 +11,24 @@ function connected(s,a){
  for(let i of set)for(let j of M[i].n)if(s.o[j]===s.o[a])set.add(j)
  return [...set].slice(1)
 }
-function init(players){
- let s={players,o:[],t:[],turn:0,round:1,phase:0,log:[],cards:players.map(()=>[]),rev:1}
+const levels=['Kolay','Normal','Zor']
+const TURN_MS=60000
+function advanceTurn(s,now){
+ do{s.turn=(s.turn+1)%s.players.length;if(!s.turn)s.round++}while(!s.o.includes(s.turn))
+ s.attacks=0;s.moved=false;s.phase=0;s.pool=income(s,s.turn);s.roll=null
+ s.deadline=now+TURN_MS
+}
+function expireTurn(s,now=Date.now()){
+ if(!s||s.win!=null||now<s.deadline)return false
+ let p=s.turn
+ s.log.unshift(s.players[p].name+' · Süre doldu'+(s.pool?' · '+s.pool+' takviye kullanılmadı':''))
+ s.log.length=Math.min(s.log.length,6)
+ advanceTurn(s,now)
+ s.event={op:'timeout',p};s.rev++
+ return true
+}
+function init(players,level=1){
+ let s={players,level:Number.isInteger(level)&&levels[level]?level:1,attacks:0,o:[],t:[],turn:0,round:1,phase:0,log:[],cards:players.map(()=>[]),rev:1}
  let ids=M.map(d=>d.id)
  for(let i=ids.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
  ids.forEach((a,k)=>{s.o[a]=k%players.length;s.t[a]=1})
@@ -20,7 +36,7 @@ function init(players){
  let list=own(s,p),extra=Math.ceil(2*M.length/players.length)-list.length
  for(let i=0;i<extra;i++)s.t[list[Math.floor(Math.random()*list.length)].id]++
  })
- s.pool=income(s,0);return s
+ s.pool=income(s,0);s.deadline=Date.now()+TURN_MS;return s
 }
 function dice(n){return Array.from({length:n},()=>1+Math.floor(Math.random()*6)).sort((a,b)=>b-a)}
 function fight(x,y){
@@ -50,8 +66,7 @@ function play(s,m){
  if(s.pool)return false
  if(f<2)s.phase++
  else{
- do{s.turn=(s.turn+1)%s.players.length;if(!s.turn)s.round++}while(!o.includes(s.turn))
- s.moved=false;s.phase=0;s.pool=income(s,s.turn);s.roll=null
+ advanceTurn(s,Date.now())
  }
  }else if(op==='card'&&!f&&Number.isInteger(a)&&a>=0&&a<3&&countCards(s,p,a)>=3){
  let remaining=3
@@ -62,45 +77,80 @@ function play(s,m){
  else if(op==='move'&&f===2&&valid(b)&&n<t[a]&&connected(s,a).includes(b)){
  s.moved=true;t[a]-=n;t[b]+=n;note(M[a].name+' → '+M[b].name+' +'+n)
  }else if(op==='hit'&&f===1&&M[a].n.includes(b)&&!valid(b)&&n<t[a]){
- event.defender=o[b];event.before=[t[a],t[b]];let left=n,def=t[b],count=0
+ event.mode=mode;event.defender=o[b];event.before=[t[a],t[b]];let left=n,def=t[b],count=0
  do{
  let x=dice(Math.min(left,[1,2,3].includes(mode)?mode:3)),y=dice(Math.min(2,t[b]))
  let [u,v]=fight(x,y);left-=u;t[a]-=u;t[b]-=v
  s.roll={x,y,a,b,count:++count,loss:[n-left,def-t[b]]}
  }while(mode===0&&left&&t[b])
+ s.attacks++
+ let g=M[b].g,msg=M[b].name+' · kayıp '+(n-left)+' / '+(def-t[b])
  if(!t[b]){
  o[b]=p;t[b]=left;t[a]-=left
- let g=M[b].g,msg=M[b].name+' alındı'
+ msg=M[b].name+' alındı'
  if(full(s,g,p))msg+=' · '+R[g].name+' tamamlandı! +'+R[g].bonus
  event.won=true
+ if(o.every(v=>v===p))s.win=p
+ }
+ // A whole automatic battle and a single manual attack each count once.
+ if(event.won||(!s.players[p].bot&&s.players[event.defender].bot)){
+ event.drawn=true
  let k=draw()
  if(k>=0){s.cards[p].push({g,k,city:b});event.card=k;msg+=' · '+kinds[k]+' kartı'}
+ else if(!s.players[p].bot)msg+=' · Kart çıkmadı'
+ }
  note(msg)
- if(o.every(v=>v===p))s.win=p
- }else note(M[b].name+' · kayıp '+(n-left)+' / '+(def-t[b]))
  }else return false
  }else return false
  s.event=event;s.rev++;return true
 }
 function bot(s){
  let p=s.turn,L=own(s,p),edges=L.flatMap(d=>d.n.filter(b=>s.o[b]!==p).map(b=>({a:d.id,b})))
- let score=e=>s.t[e.a]-s.t[e.b]+3*R[M[e.b].g].ids.filter(i=>s.o[i]===p).length/R[M[e.b].g].ids.length
- edges.sort((a,b)=>score(b)-score(a))
+ const easy=s.level===0,hard=s.level===2
+ const random=list=>list[Math.floor(Math.random()*list.length)]
+ const front=new Set(edges.map(e=>e.a))
+ const missing=R.map(r=>r.ids.filter(i=>s.o[i]!==p).length)
+ const danger=i=>Math.max(0,...M[i].n.filter(j=>s.o[j]!==p).map(j=>s.t[j]-1))
+ function score({a,b}){
+ const g=M[b].g,home=M[a].g
+ let value=s.t[a]-s.t[b]+3*(1-missing[g]/R[g].ids.length)
+ if(hard){
+ if(missing[g]===1)value+=5+R[g].bonus
+ if(full(s,g,s.o[b]))value+=3+R[g].bonus
+ if(own(s,s.o[b]).length===1)value+=5
+ if(!missing[home]&&danger(a)>=s.t[a])value+=s.phase===0?4:-3
+ value+=Math.min(3,M[b].n.filter(i=>s.o[i]!==p&&s.t[i]===1).length)
+ }
+ return value
+ }
+ if(!easy)edges.sort((a,b)=>score(b)-score(a))
  if(!s.phase){
  let set=rewards.findIndex((_,k)=>countCards(s,p,k)>=3)
  if(set>=0)return play(s,{op:'card',a:set})
- if(s.pool)return play(s,{op:'add',a:edges[0].a,n:s.pool})
+ if(s.pool)return play(s,{op:'add',a:(easy?random(edges):edges[0]).a,n:s.pool})
  }else if(s.phase===1){
- let e=edges.find(({a,b})=>s.t[a]>s.t[b])
- if(e)return play(s,{...e,op:'hit',n:s.t[e.a]-1,mode:0})
- }else{
- let d=L.find(d=>s.t[d.id]>1&&!edges.some(e=>e.a===d.id))
- if(d&&!s.moved){
- let b=edges.find(e=>connected(s,d.id).includes(e.a))
- if(b)return play(s,{op:'move',a:d.id,b:b.a,n:s.t[d.id]-1})
+ let options=edges.filter(({a,b})=>s.t[a]>s.t[b])
+ if(easy&&s.attacks>=2)options=[]
+ let e=easy?random(options):options[0]
+ if(e){
+ let n=s.t[e.a]-1
+ if(hard&&!missing[M[e.a].g]&&M[e.a].n.some(j=>j!==e.b&&s.o[j]!==p))
+ n-=Math.min(Math.max(0,n-s.t[e.b]-1),Math.floor(danger(e.a)/2))
+ return play(s,{...e,op:'hit',n,mode:0})
+ }
+ }else if(!easy&&!s.moved){
+ const sources=L.filter(d=>s.t[d.id]>1&&!front.has(d.id))
+ if(hard)sources.sort((a,b)=>s.t[b.id]-s.t[a.id])
+ for(let d of sources){
+ const reachable=connected(s,d.id).filter(i=>front.has(i))
+ const need=i=>danger(i)-s.t[i]+(missing[M[i].g]===0?6:0)
+ if(hard)reachable.sort((a,b)=>need(b)-need(a))
+ let b=hard?reachable[0]:edges.find(e=>reachable.includes(e.a))?.a
+ if(b!=null)return play(s,{op:'move',a:d.id,b,n:s.t[d.id]-1})
+ if(!hard)break
  }
  }
  return play(s,{op:'next'})
 }
-if(typeof module!=='undefined')module.exports={grant,init,play,bot,M,R,connected,draw,fight,income}
+if(typeof module!=='undefined')module.exports={expireTurn,grant,init,play,bot,M,R,connected,draw,fight,income}
 

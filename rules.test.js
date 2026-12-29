@@ -60,3 +60,53 @@ test('Asker verme yetkisi, hedef ve miktar denetimi',()=>{
  assert.equal(s.event.op,'grant')
  s.win=1;assert(!grant(s,0,m))
 })
+test('Bot hedefinde kaybedilen saldırı, fetih ve otomatik savaş tek çekiliş verir',()=>{
+ for(const win of [true,false])for(const isBot of [true,false]){
+  let s=init([{}, {bot:isBot}])
+  s.o[0]=0;s.o[1]=1;s.t[0]=2;s.t[1]=1;s.phase=1;s.pool=0
+  let seq=win?[.99,0]:[0,.99]
+  if(win||isBot)seq.push(.2499,.55)
+  let old=Math.random
+  try{
+   Math.random=()=>{assert(seq.length>0);return seq.shift()}
+   assert(play(s,{op:'hit',a:0,b:1,n:1,mode:0}))
+   assert.equal(seq.length,0);assert.equal(s.cards[0].length,win||isBot?1:0)
+   assert.equal(s.o[1],win?0:1)
+  }finally{Math.random=old}
+ }
+})
+test('Kolay bot ikinci saldırıdan sonra sevkiyata geçer',()=>{
+ for(let level=0;level<3;level++){
+  let s=init([{bot:true},{}],level)
+  s.phase=1;s.pool=0;s.attacks=2;s.o.fill(1);s.o[0]=0;s.t.fill(1);s.t[0]=12
+  assert(bot(s));assert.equal(s.event.op,level===0?'next':'hit')
+ }
+})
+test('Üç zorlukta geçerli hamleler ve en az bir asker',()=>{
+ for(let level=0;level<3;level++){
+  let s=init([{bot:true},{bot:true},{bot:true}],level)
+  for(let i=0;i<500&&s.win==null;i++){assert(bot(s));assert(s.t.every(x=>x>0))}
+ }
+})
+test('60 saniye üç aşamaya ortaktır ve erken tur bitirme korunur',()=>{
+ const {expireTurn}=require('./public/rules')
+ let s=init([{},{}]),d=s.deadline
+ assert(d-Date.now()>59000)
+ assert(play(s,{op:'add',a:s.o.indexOf(0),n:s.pool}))
+ for(let i=1;i<=2;i++){
+ assert(play(s,{op:'next'}));assert.equal(s.phase,i)
+ assert.equal(s.deadline,d);assert(!expireTurn(s,d-1))
+ }
+ assert(play(s,{op:'next'}));assert.equal(s.turn,1);assert.equal(s.phase,0)
+})
+test('Süre dolunca elenmiş oyuncu atlanır, takviye devretmez, kartlar kalır',()=>{
+ const {expireTurn}=require('./public/rules')
+ for(let phase=0;phase<3;phase++){
+ let s=init([{},{},{bot:true}]),d=s.deadline
+ s.o=s.o.map(i=>i===1?0:i);s.phase=phase;s.pool=phase?0:86;s.cards[0].push({k:1})
+ assert(expireTurn(s,d));assert.equal(s.turn,2);assert.equal(s.phase,0);assert.equal(s.pool,income(s,2))
+ assert.equal(s.deadline,d+60000);assert.equal(s.cards[0].length,1);assert(!expireTurn(s,d+1))
+ assert(expireTurn(s,d+60000));assert.equal(s.round,2)
+ s.win=0;assert(!expireTurn(s,s.deadline))
+ }
+})

@@ -1,8 +1,8 @@
-# Ren Seferi 0.7
+# Ren Seferi 0.11
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.7.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.11.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -18,22 +18,32 @@ Tek sunucu işlemi kullan. Maçlar bellekte tutulur. Yeniden başlatma veya üç
 
 Renkler oyuncuları, çift çizgiler ana bölgeleri gösterir. Bir şehrin üstüne gelerek adını gör. Bölgeler listesindeki bir satıra tıklayarak o bölgeyi vurgula. Fare tekerleğiyle büyüt, sürükleyerek kaydır. Kesikli deniz geçidi iki kıyıyı bağlar.
 
-Şehirler karışık dağıtılır. Herkes eşit sayıda askerle başlar. Takviyeyi bölerek yerleştirebilirsin. Saldırıda kendi şehrini ve ardından işaretli komşuyu seç. Sürgüyle savaşa katılacak asker sayısını belirle. Tek atıştan sonra saldırıyı yenilemek için şehirleri tekrar seç. Otomatik savaş seçilen kuvvet veya savunma tükenene dek standart zarları tekrarlar. Son atış ve toplam kayıplar görünür.
+Şehirler karışık dağıtılır. Herkes eşit sayıda askerle başlar. Takviyeyi bölerek yerleştirebilirsin. Saldırıda kendi şehrini ve ardından işaretli komşuyu seç. Sürgüyle savaşa katılacak asker sayısını belirle. Aynı hedefe yeniden saldırmak için yeterli asker kaldığında Tekrar saldır seçeneğini kullan. Otomatik savaş seçilen kuvvet veya savunma tükenene dek standart zarları tekrarlar. Son atış ve toplam kayıplar görünür.
 
-Sevkiyat sınırsızdır. Tüm hamlelerde kaynakta en az bir asker kalır. Kazanmak için haritanın tamamını al.
+Bir oyuncunun takviye, saldırı ve sevkiyat aşamaları toplam 60 saniye sürer. Son 10 saniyede sayaç kırmızıya döner. Süre dolunca kullanılmamış takviye kaybolur, yapılan hamleler ve kazanılan kartlar korunur. Sıra otomatik olarak bir sonraki aktif oyuncuya geçer. Çevrim içi maçlarda süreyi sunucu yönetir. Süre içinde istediğin kadar sevkiyat yapabilirsin. Tüm hamlelerde kaynakta en az bir asker kalır. Kazanmak için haritanın tamamını al.
 
 Tur başında şehir sayısının üçte biri aşağı yuvarlanır, en az 3 asker gelir. Tam bölgelerin bonusu buna eklenir. Sol paneldeki gelir başlığı altında şehirler ve bölgeler ayrı ayrı gösterilir. Bölgeyi kaybedersen sonraki turda bonus alamazsın.
 
-Her şehir fethinde %25 olasılıkla bir kart kazanırsın. Üç tür eşit olasılıklıdır. Takviye aşamasında aynı türden üç kart biriktirdiğinde ilgili düğme açılır. Piyade +4, süvari +6, topçu +8 asker verir. Kartlar tek tek kullanılamaz. Oyun başlangıcında ve sevkiyatta kart verilmez.
+Bota karşı her saldırı emrinde %25 kart şansın vardır. Otomatik savaş tek emirdir. Fetihte ikinci çekiliş yapılmaz. İnsan oyunculara karşı ve botların kendi saldırılarında yalnızca fetihte %25 kart şansı vardır. Üç tür eşit olasılıklıdır. Takviye aşamasında aynı türden üç kart biriktirdiğinde ilgili düğme açılır. Piyade +4, süvari +6, topçu +8 asker verir. Kartlar tek tek kullanılamaz. Oyun başlangıcında ve sevkiyatta kart verilmez.
 
-Ses menüsünde müzik ve efektleri ayrı ayarlayabilirsin. Müzik ilk etkileşimle başlar. Ayarlar tarayıcıda saklanır. Saldırıdan sonra botlar 5,4 saniye, diğer hamlelerden sonra yaklaşık 2 saniye bekler.
+Ses menüsünde müzik ve efektleri ayrı ayarlayabilirsin. Müzik ilk etkileşimle başlar. Ayarlar tarayıcıda saklanır. Saldırıdan sonra botlar 3,35 saniye, diğer hamlelerden sonra yaklaşık 2 saniye bekler.
 
 ## Harita ve sıra
 
 Harita 2B açılır. Fareyle sürükle, tekerlekle yaklaş ve ⛶ ile haritayı ortala. Yaklaşınca şehir adları görünür. Şehir adları yaklaşık konumları temsil eder.
 
-Üst şeritte sıra sahibi, oyuncu numarası, tur ve aşama görünür. Önce saldıran ve savunan şehirler vurgulanır. Başarılı saldırıda eski renk 1,65 saniye korunur, ardından 1,7 saniyede yeni renge geçilir. Animasyon ve sonuç gösterimi toplam 4,3 saniye sürer. Kazanılan kart bundan sonra açılır.
+Üst şeritte sıra sahibi, oyuncu numarası, tur ve aşama görünür. Önce saldıran ve savunan şehirler vurgulanır. Oyuncu saldırıları 0,99–1,37 saniye sürer. Hedef direnirse ve şehirde en az iki asker kalırsa Tekrar saldır düğmesi çıkar. Son zar seçimi ve eldeki kuvvete göre son asker sayısı korunur. Piyade ileri atılıp kılıç savurur. Süvari at üstünde kılıçla saldırır. Topçu simgeli, en az 7 askerli bir şehirden saldırdığında top ateşlenir. Bu efekt savaş gücünü değiştirmez.
+
+Ren Yürüyüşü ve Şafak Nöbeti sırayla çalar. Ses menüsünden parçayı değiştirebilir, efektleri dinleyebilir ve müzik ile efekt düzeylerini ayrı ayarlayabilirsin.
 
 ## Asker ver
 
 Oda sahibi maç sırasında sol paneldeki + Asker ver düğmesinden kendisine, arkadaşlarına veya botlara asker ekleyebilir. Oyuncuyu, ona ait şehri ve pozitif tam sayı olarak miktarı seç. Önizlemede yeni toplamı kontrol edip Asker ver düğmesine bas. Savaş animasyonu sırasında düğme geçici olarak kapanır. Tur sırası ve mevcut takviye hakkı değişmez. Her işlem sefer günlüğünde görünür. Tek oyunculu oyunda yetki sendedir.
+
+## Görünüm
+
+Haritanın sağ alt köşesindeki Sadece sayılar düğmesi asker figürlerini gizler ve sayı rozetlerini büyütür. Askerleri göster ile geri dönebilirsin. Bu ayar yalnızca senin ekranını etkiler. Kartların altındaki üç çizgi set ilerlemesini gösterir. Gelir ayrıntılarına bakmak için Şu anki gelir satırını aç.
+
+## Bot zorluğu
+
+Tek oyunculu oyunda ana menüden, çevrim içi oyunda oda sahibi olarak lobiden seçim yapabilirsin. Seçim tüm botlara uygulanır. Kolay bot rastgele hedef seçer ve turda en çok iki kez saldırır. Normal bot güçlü cephelerinden saldırır. Zor bot bölge tamamlamaya, rakip bonuslarını kesmeye ve sınırlarını korumaya öncelik verir. Başlangıç asker sayısı, zarlar ve kart ihtimalleri zorluktan etkilenmez.
