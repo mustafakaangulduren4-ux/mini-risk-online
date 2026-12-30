@@ -14,6 +14,7 @@ function connected(s,a){
 const levels=['Kolay','Normal','Zor']
 const TURN_MS=60000
 function advanceTurn(s,now){
+ s.pendingPeace=false;s.offered=false
  do{s.turn=(s.turn+1)%s.players.length;if(!s.turn)s.round++}while(!s.o.includes(s.turn))
  s.attacks=0;s.guarded=false;s.moved=false;s.phase=0;s.pool=income(s,s.turn);s.roll=null
  s.deadline=now+TURN_MS
@@ -46,7 +47,7 @@ function fight(x,y){
 }
 function draw(rand=Math.random){return rand()<.25?Math.floor(rand()*3):-1}
 function grant(s,host,{player,city,n,remove=false}){
- if(host!==0||!s||s.win!=null||!Number.isInteger(player)||!s.players[player]||
+ if(host!==0||!s||s.pendingPeace||s.win!=null||!Number.isInteger(player)||!s.players[player]||
     !Number.isInteger(city)||s.o[city]!==player||!Number.isSafeInteger(n)||n<1||
     typeof remove!=='boolean'||(remove?n>=s.t[city]:!Number.isSafeInteger(s.t.reduce((sum,v)=>sum+v,n))))return false
  if(remove)n=-n
@@ -57,7 +58,35 @@ function grant(s,host,{player,city,n,remove=false}){
  s.rev++
  return true
 }
+function standings(s){
+ const cities=s.o.length,total=s.t.reduce((a,b)=>a+b,0)
+ // Compare integer numerators to avoid rounding the two shares before ranking.
+ return [...new Set(s.o)].map(id=>{
+  const list=own(s,id),army=list.reduce((n,d)=>n+s.t[d.id],0)
+  const weight=BigInt(list.length)*BigInt(total)+BigInt(army)*BigInt(cities)
+  return {id,cities:list.length,army,weight,score:50*(list.length/cities+army/total)}
+ }).sort((a,b)=>a.weight===b.weight?b.cities-a.cities:a.weight>b.weight?-1:1)
+}
+function peace(s,actor,choice){
+ if(!s||s.win!=null||!s.o.includes(actor)||s.players[actor].bot||new Set(s.o).size!==2)return false
+ const from=s.turn,to=s.o.find(i=>i!==from),rank=standings(s)
+ if(choice==='offer'){
+  if(actor!==from||s.pendingPeace||s.offered)return false
+  s.pendingPeace=true;s.offered=true
+  if(s.players[to].bot)choice=rank[0].id===to||rank[1].score<=35?'accept':'reject'
+ }else if(!s.pendingPeace||!(actor===to&&['accept','reject'].includes(choice)||actor===from&&choice==='cancel'))return false
+ if(choice!=='offer')s.pendingPeace=false
+ if(choice==='accept'){
+  s.win=rank[0].id;s.turn=s.win;s.settled=true;s.pool=0;s.roll=null
+ }
+ const msg={offer:'Barış teklif etti',cancel:'Teklifi geri çekti',accept:'Barışı kabul etti',reject:'Barışı reddetti'}
+ const p=choice==='offer'||choice==='cancel'?from:to
+ s.log.unshift(s.players[p].name+' · '+msg[choice]);s.log.length=Math.min(6,s.log.length)
+ s.event={op:'peace',p,choice};s.rev++
+ return true
+}
 function play(s,m){
+ if(s.pendingPeace)return false
  let {op,a,b,n,mode}=m,p=s.turn,t=s.t,o=s.o,f=s.phase
  if(s.win!=null)return false
  let event={op,a,b,n,p}
@@ -202,5 +231,5 @@ function bot(s){
  }
  return play(s,{op:'next'})
 }
-if(typeof module!=='undefined')module.exports={conquestChance,expireTurn,grant,init,play,bot,M,R,connected,draw,fight,income}
+if(typeof module!=='undefined')module.exports={peace,standings,conquestChance,expireTurn,grant,init,play,bot,M,R,connected,draw,fight,income}
 

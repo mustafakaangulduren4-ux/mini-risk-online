@@ -175,3 +175,29 @@ test('Çekilen oyuncu tüm şehirlerini seçtiği orduya bırakır ve sıradan �
  assert(play(s,{op:'surrender',b:2}));assert.equal(s.win,2);assert.equal(s.turn,2)
  assert(!play(s,{op:'surrender',b:1}))
 })
+const {peace,standings,expireTurn:expirePeace,grant:tryGrant}=require('./public/rules')
+test('Barış sadece iki aktif ordu arasında ve karşılıklı onayla yapılır',()=>{
+ const s=init([{},{},{}])
+ assert(!peace(s,0,'offer'));s.o=s.o.map(i=>i===2?1:i)
+ assert(!peace(s,1,'offer'));assert(peace(s,0,'offer'))
+ assert(!peace(s,2,'accept'));assert(!peace(s,0,'accept'))
+ assert(!play(s,{op:'add',a:s.o.indexOf(0),n:1}))
+ assert(!tryGrant(s,0,{city:s.o.indexOf(0),player:0,n:2}))
+ assert(peace(s,1,'accept'));assert.equal(s.win,1);assert(s.settled)
+})
+test('Barış reddedilirse, geri çekilirse veya süre dolarsa maç sürer',()=>{
+ for(let c of ['cancel','reject','timeout']){
+ const s=init([{},{}]);assert(peace(s,0,'offer'))
+ if(c==='timeout')assert(expirePeace(s,s.deadline))
+ else assert(peace(s,c==='cancel'?0:1,c))
+ assert(!s.pendingPeace);assert(!peace(s,1,'accept'));assert(s.win==null)
+ assert.equal(s.turn,c==='timeout'?1:0)
+ }
+})
+test('Eşit puanda şehir sayısı, farklı puanda toplam pay belirler',()=>{
+ const s=init([{},{}]);s.o=M.map((d,i)=>+(i>=24));s.t.fill(1)
+ // 24 cities against 23, troops 46 against 48.
+ s.t[0]=23;s.t[46]=26
+ assert.equal(standings(s)[0].score,50);assert.equal(standings(s)[0].id,0)
+ s.t[46]++;assert.equal(standings(s)[0].id,1)
+})

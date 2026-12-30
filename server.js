@@ -1,4 +1,4 @@
-const http=require('node:http'),fs=require('node:fs'),{randomUUID,randomBytes}=require('node:crypto'),{expireTurn,grant,init,play,bot}=require('./public/rules')
+const http=require('node:http'),fs=require('node:fs'),{randomUUID,randomBytes}=require('node:crypto'),{expireTurn,grant,init,play,bot,peace}=require('./public/rules')
 const rooms=new Map(),assets={'/':'text/html','/style.css':'text/css','/map.js':'text/javascript','/rules.js':'text/javascript','/app.js':'text/javascript'}
 assets["/audio.js"]="text/javascript";for(const id of ["march","march2","turn","dice","move","gun","card","victory"])assets["/"+id+".mp3"]="audio/mpeg"
 assets['/units.webp']='image/webp'
@@ -21,12 +21,14 @@ function api(m){
  if(me||r.s||!Number.isInteger(m.bots)||m.bots<0||r.players.length+m.bots>6||r.players.length+m.bots<2)throw Error('Toplam 2–6 oyuncu gerekli.')
  for(let i=0;i<m.bots;i++)r.players.push({name:['Otto','Fritz','Klara','Bruno','Ida'][i],bot:true})
  r.s=init(r.players,m.level)
+ }else if(op==='peace'){
+ if(!r.s||m.rev!==r.s.rev||!peace(r.s,me,m.choice))throw Error('Barış teklifi artık geçerli değil.')
  }else if(op==='grant'){
  if(me!==0)throw Error('Yalnızca oda sahibi asker verebilir.')
  if(!r.s||m.rev!==r.s.rev)throw Error('Oyun güncellendi. Şehri kontrol edip tekrar dene.')
  if(!grant(r.s,me,m))throw Error('Şehir veya asker sayısı geçersiz.')
  }else if(op==='auto'){
- if(!r.s||me||!r.players[m.i]||!Number.isInteger(m.i)||m.i<=0||Date.now()-(r.seen?.[m.i]||0)<60000)throw Error('Oyuncu en az 60 saniye çevrim dışı olmalı.')
+ if(!r.s||r.s.pendingPeace||r.s.win!=null||me||!r.players[m.i]||!Number.isInteger(m.i)||m.i<=0||Date.now()-(r.seen?.[m.i]||0)<60000)throw Error('Oyuncu en az 60 saniye çevrim dışı olmalı.')
  r.players[m.i].bot=true;r.s.rev++
  }else if(!['poll','join','create'].includes(op)){
  if(!r.s||r.s.turn!==me||r.players[me].bot||r.s.rev!==m.rev||!play(r.s,m))throw Error('Geçersiz hamle.')

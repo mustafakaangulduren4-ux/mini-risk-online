@@ -123,3 +123,10 @@ main{height:auto}aside{width:100%;padding:14px 16px}#sea{height:56dvh;min-height
 #successor{display:block;margin:10px 0 16px;width:100%}
 #handoff{color:#f5dca2;overflow-wrap:anywhere}
 #retreat .row{margin-top:20px}
+#propose{margin-top:12px;background:#194c44;border:1px solid #7bc5ab;color:#e5fff4}
+#propose:hover{background:#256455}
+#treaty{width:min(420px,94vw);padding:24px}
+#peaceTitle,#treaty p{overflow-wrap:anywhere}
+.treatyRow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;text-align:left;background:#06181e77;border-radius:8px;margin:9px 0;line-height:1.5;font-size:14px;overflow-wrap:anywhere}
+.treatyRow strong{font-size:20px;color:#f5d693;font-variant-numeric:tabular-nums;white-space:nowrap}
+#peaceClock{color:#ffdb83}

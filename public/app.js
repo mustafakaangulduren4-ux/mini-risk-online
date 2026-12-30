@@ -115,7 +115,7 @@ function localGame(){
  s=init(names);me=s.turn;resetView();render()
 }
 function home(){
- panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.20</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
+ panel.innerHTML=`<div class="entry"><small>ALMANYA　 /　 0.21</small><h1>Ren Seferi</h1><p>9 bölge ve 47 şehir. Tüm şehirleri ele geçirerek seferi kazan.</p></div>
  <small class="label">KOMUTAN ADI</small><input id="nick" maxlength="16" placeholder="Komutan">
  ${difficulty()}<div class="row"><select id="bots">${[1,2,3,4,5].map(i=>'<option value="'+i+'" '+(i===2?'selected':'')+'>'+i+' bot</option>').join('')}</select><button class="gold" onclick="solo()">Tek başına oyna</button></div>
  <hr>${location.protocol==='file:'?'<p>Çevrim içi oyun için sunucu adresinden aç.</p>':`<button class="wide" onclick="connect('create')">Çevrim içi oda kur</button><div class="row"><input id="code" maxlength="6" placeholder="Oda kodu"><button onclick="connect('join')">Katıl</button></div>`}
@@ -142,7 +142,7 @@ function updateClock(){
  if(!s||s.win!=null||combatResult?.win!=null)return
  let now=Date.now()+(online?offset:0)
  let ms=Math.max(0,s.deadline-now)
- let counter=$('countdown')
+ let counter=$('countdown');if($('peaceClock'))$('peaceClock').textContent=Math.ceil(ms/1000)+' sn'
  if(counter){
  let seconds=Math.ceil(ms/1000)
  counter.textContent=seconds===60?'01:00':'00:'+String(seconds).padStart(2,'0')
@@ -228,7 +228,7 @@ function status(message=''){
  let p=s.turn,bar=$('statusBar'),won=s.win!=null
  bar.hidden=false;$('simple').hidden=false
  bar.style.setProperty('--current',colors[p])
- bar.innerHTML=`<div class="turnTitle"><span>${won?'KAZANAN':p===me?'SIRA SENDE':'SIRA'}</span> ${who(p)} ${won?'':'<span id="countdown" role="timer" aria-live="off" title="Kalan tur süresi"></span>'}<span class="phaseNow">Tur ${s.round} · ${won?'Oyun bitti':phases[s.phase]}</span></div><div id="detail">${message||(won?'Tüm şehirler ele geçirildi.':p===me?['Bu tur +'+income(s,me)+' asker · '+own(s,me).length+' şehir','Komşu düşman şehirlerine saldırabilirsin.','Turu bitirene kadar asker taşıyabilirsin.'][s.phase]:['Takviye yapıyor','Saldırı aşamasında','Sevkiyat yapıyor'][s.phase])}</div>`
+ bar.innerHTML=`<div class="turnTitle"><span>${won?'KAZANAN':p===me?'SIRA SENDE':'SIRA'}</span> ${who(p)} ${won?'':'<span id="countdown" role="timer" aria-live="off" title="Kalan tur süresi"></span>'}<span class="phaseNow">Tur ${s.round} · ${won?'Oyun bitti':phases[s.phase]}</span></div><div id="detail">${message||(won?(s.settled?'Barış anlaşması imzalandı.':'Tüm şehirler ele geçirildi.'):p===me?['Bu tur +'+income(s,me)+' asker · '+own(s,me).length+' şehir','Komşu düşman şehirlerine saldırabilirsin.','Turu bitirene kadar asker taşıyabilirsin.'][s.phase]:['Takviye yapıyor','Saldırı aşamasında','Sevkiyat yapıyor'][s.phase])}</div>`
  updateClock()
  document.title=won?'Sefer bitti · Ren Seferi':(p===me?'Sıra sende!':s.players[p].name+' oynuyor')+' · Ren Seferi'
  if(won)$('turnNotice').hidden=true
@@ -240,6 +240,7 @@ function status(message=''){
 }
 function dispatchEventStep(){
  if(localMatch)me=s.turn
+ if($('treaty').open)$('treaty').close()
  if($('retreat').open)$('retreat').close()
  const e=s.event
  if(e?.op==='hit'&&e.before&&shown!==s.rev){battle(e);return}
@@ -408,7 +409,8 @@ function present(){
  let desc=''
  if(op==='hit')return
  march(e)
- if(op==='surrender'){desc=esc(s.players[p].name)+' çekildi · '+n+' şehir → '+esc(s.players[j].name)}
+ if(op==='peace'){desc=esc(s.log[0])}
+ else if(op==='surrender'){desc=esc(s.players[p].name)+' çekildi · '+n+' şehir → '+esc(s.players[j].name)}
  else if(op==='timeout'){desc=who(p)+' için süre doldu. Yeni sıra · '+who(s.turn)}
  else if(op==='grant'){
  desc=who(p)+' · '+M[i].name+(n>0?' +':' ')+n+' asker';cue('move');mark(i,n>0?'#ffed91':'#ff876e')
@@ -531,6 +533,31 @@ $('grantForm').onsubmit=async e=>{
  }
 }
 let victoryShown=false
+function peaceScores(){
+ return standings(s).map(r=>`<div class="treatyRow"><span>${who(r.id)}<br>${r.cities} şehir · ${r.army} asker</span><strong>${r.score.toFixed(2).replace('.',',')}</strong></div>`).join('')
+}
+function peaceDialog(){
+ if(locked||s.win!=null||new Set(s.o).size!==2||!s.o.includes(me)||checkTime())return
+ const dlg=$('treaty'),waiting=s.pendingPeace&&me===s.turn&&!localMatch
+ const rank=standings(s),other=s.o.find(i=>i!==s.turn)
+ const title=!s.pendingPeace?'Barış teklif et':waiting?'Yanıt bekleniyor':s.players[other].name+', barışı kabul ediyor musun?'
+ const button=(id,label)=>`<button id="${id}" onclick="peaceAction('${id}')" class="${['offer','accept'].includes(id)?'gold':''}">${label}</button>`
+ dlg.innerHTML=`<small>SON İKİ ORDU</small><h2 id="peaceTitle">${esc(title)}</h2>
+ <p>${s.pendingPeace?who(s.turn)+' barış teklif etti.':'Rakibin kabul ederse maç sona erer.'}</p>
+ ${peaceScores()}<p>Şehir payı %50 · Asker payı %50<br>Kesin puan eşitse şehir sayısı belirler.</p>
+ <p>Barışta kazanan · ${who(rank[0].id)}</p>
+ <p class="muted">Tur süresi devam ediyor. <span id="peaceClock"></span></p>
+ <div class="victoryActions">${!s.pendingPeace?'<button onclick="this.closest(\'dialog\').close()">Vazgeç</button>'+button('offer','Teklifi gönder'):waiting?button('cancel','Teklifi geri çek'):button('reject','Reddet')+button('accept','Kabul et')}</div>`
+ dlg.oncancel=e=>{if(s.pendingPeace)e.preventDefault()}
+ if(!dlg.open)dlg.showModal()
+ updateClock()
+}
+function peaceAction(choice){
+ if(checkTime()||locked)return
+ if(online)return request({op:'peace',choice,rev:s.rev})
+ const actor=localMatch&&s.pendingPeace?s.o.find(i=>i!==s.turn):me
+ if(peace(s,actor,choice)){a=b=-1;dispatchEventStep()}
+}
 function showVictory(){
  if(victoryShown||locked||s.win==null)return
  victoryShown=true
@@ -540,6 +567,10 @@ function showVictory(){
  $('champion').textContent=winner.name+(winner.bot?' (Bot)':'')+' kazandı!'
  $('champion').style.color=colors[s.win]
  $('summaryText').textContent=s.round+'. tur · '+M.length+' şehrin tamamı fethedildi.'
+ if(s.settled){
+ $('summaryText').textContent=s.round+'. tur · Barış anlaşması'
+ $('summaryText').insertAdjacentHTML('afterend',peaceScores())
+ }
  $('victory').showModal()
  cue('victory')
 }
@@ -556,6 +587,7 @@ function render(){
  ${s.log.length?'<p class="muted">'+esc(s.log[0])+'</p>':''}
  <div class="rank heading"><span>ORDULAR</span><span>ŞEHİR</span><span>ASKER</span></div>
  ${s.players.map((q,i)=>`<div class="rank ${p===i?'activeRank':''}" style="--owner:${colors[i]};opacity:${s.o.includes(i)?1:.48}"><span>${dot(colors[i])}${i+1}. ${esc(q.name)}${q.withdrawn?' · Çekildi':i===me?' (sen)':q.bot?' · '+levels[s.level]+' bot':''}</span><b>${own(s,i).length}</b><b>${own(s,i).reduce((n,d)=>n+s.t[d.id],0)}</b></div>`).join('')}
+ ${!locked&&s.win==null&&s.o.includes(me)&&new Set(s.o).size===2&&p===me&&!s.offered?'<button id="propose" class="wide" onclick="peaceDialog()">Barış teklif et</button>':''}
  ${s.win==null&&s.o.includes(me)?`<button id="whiteFlag" class="wide" onclick="offerRetreat()" ${p!==me||locked?'disabled':''}><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 19V2" stroke="white" stroke-width="2"/><path d="M4 2Q8 0 12 2T19 2V12Q16 14 12 12T4 12Z" fill="#fff"/></svg> ${p===me?'Beyaz bayrak · Çekil':'Sıranda çekilebilirsin'}</button>`:''}
  <div ${s.o.includes(me)?'':'hidden'}><div class="cardsTitle"><small>KARTLARIM</small><span>3 aynı kartla takviye</span></div>
  <div class="sets">${setList()}</div>
@@ -564,6 +596,7 @@ function render(){
  </div><details><summary>Sefer günlüğü</summary>${s.log.map(l=>'<p class="muted">'+esc(l)+'</p>').join('')}</details>
  ${online&&!me&&p&&!s.players[p].bot?'<button onclick="request({op:&#39;auto&#39;,i:s.turn})">Kopan oyuncuyu bota devret</button>':''}`
  if(s.win!=null)showVictory()
+ else if(s.pendingPeace&&s.o.includes(me))peaceDialog()
  if(!locked&&!online&&s.win==null&&s.players[p].bot)timer=setTimeout(()=>{if(!checkTime()){bot(s);dispatchEventStep()}},s.event?.op==='hit'?1100:1950)
 }
 home()

@@ -1,8 +1,8 @@
-# Ren Seferi 0.20
+# Ren Seferi 0.21
 
 ## Hızlı başlangıç
 
-Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.20.html dosyasını Chrome veya Edge ile aç.
+Bilgisayarda botlara karşı oynamak için ayrı verilen Ren-Seferi-v0.21.html dosyasını Chrome veya Edge ile aç.
 
 ## Çevrim içi kurulum
 
@@ -63,3 +63,9 @@ Tur devredildiğinde renkli bildirim 1,7 saniye görünür. Bildirim oyun süres
 Çevrim içi odalar botsuz açılır. En az iki kişi olduğunda Başlat düğmesi etkinleşir. İstersen lobide bot sayısını artırabilirsin. Aynı bilgisayarda 2–6 kişi sırayla oynamak için Aynı cihazda oyna seçeneğini aç. İlk oyuncu komutan adını kullanır, diğerleri numarayla gösterilir.
 
 Kendi sıranda orduların altındaki beyaz bayrağa bas. Oyunda kalan başka bir oyuncuyu veya botu seç. Devret ve çekil düğmesiyle tüm şehirlerini, üzerlerindeki askerlerle birlikte bırakırsın. Kartlar ve dağıtılmamış takviyeler silinir. Çevrim içi oyuncu maçı izlemeye devam edebilir. Tek ordu kalırsa zafer ekranı açılır.
+
+## Barış anlaşması
+
+Haritada yalnızca iki ordu kaldığında kendi sıranda orduların altındaki Barış teklif et düğmesini kullan. Turda bir teklif gönderebilirsin. Karşı taraf kabul ederse oyun biter. Ret, teklifin geri çekilmesi veya tur süresinin dolması durumunda savaş devam eder. Teklif beklerken hamle yapılamaz. Aynı cihazda yanıt sırasını diğer oyuncuya ver.
+
+Puan, şehirlerin yüzde payı ile haritadaki askerlerin yüzde payının ortalamasıdır. Örneğin şehirlerin %60'ı ve askerlerin %50'si sende ise puanın 55 olur. Küsuratlar sıralamadan sonra yuvarlanır. Tam eşitlikte daha fazla şehri olan kazanır. Botlar kazanacaklarsa veya kendi puanları 35 ve altındaysa teklifi kabul eder.
